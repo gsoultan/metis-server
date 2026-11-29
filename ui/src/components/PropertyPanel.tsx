@@ -41,7 +41,9 @@ import { DataFlowPanel } from './properties/DataFlowPanel';
 import { CONFIG_REGISTRY } from './properties/nodeConfigRegistry';
 import { PropertySection } from './properties/PropertySection';
 import { RawSchemaCard } from './RawSchemaCard';
-import { computeDataFlow, sampleDataOf } from '../domain/dataFlow';
+import { computeDataFlow, sampleDataOf, variablesOnEdge } from '../domain/dataFlow';
+import { useDecisionShapes } from '../hooks/useDecisionShapes';
+import { AvailableDataContext } from './properties/AvailableData';
 import { ApiExample } from './properties/CommonProperties';
 import { vocabularyFor } from '../domain/bpmnVocabulary';
 import { pathTitle, stepName } from '../domain/processValidation';
@@ -120,9 +122,21 @@ export function PropertyPanel({
 
   // Recomputed as the diagram changes: what reaches each step depends on every
   // step before it, so editing one changes the answer for the rest.
+  const knowledge = useDecisionShapes(nodes);
   const dataFlow = useMemo(
-    () => computeDataFlow(nodes, edges as Edge<BPMNEdgeData>[]),
-    [nodes, edges],
+    () => computeDataFlow(nodes, edges as Edge<BPMNEdgeData>[], knowledge),
+    [nodes, edges, knowledge],
+  );
+  // What the fields of this panel can offer: a step reads what reaches it, and
+  // a path's condition reads what its source leaves behind.
+  const availableData = useMemo(
+    () => ({
+      variables: selectedNode
+        ? dataFlow.get(selectedNode.id)?.before ?? []
+        : variablesOnEdge(dataFlow, selectedEdge),
+      decisions: knowledge.decisions ?? {},
+    }),
+    [dataFlow, knowledge, selectedNode, selectedEdge],
   );
   const hasSample = useMemo(() => Object.keys(sampleDataOf(nodes)).length > 0, [nodes]);
   if (!selectedNode && !selectedEdge) return null;
@@ -277,6 +291,7 @@ export function PropertyPanel({
   );
 
   const configuration = (
+    <AvailableDataContext.Provider value={availableData}>
     <Card withBorder radius="md" p="md">
       {/* No heading of its own: each step's settings bring their own sections. */}
       <Stack gap="sm">
@@ -297,6 +312,7 @@ export function PropertyPanel({
         ) : null}
       </Stack>
     </Card>
+    </AvailableDataContext.Provider>
   );
 
   const data = selectedNode && (
@@ -610,7 +626,7 @@ function EdgeConfigSection({
             <Play size={18} />
           </ThemeIcon>
           <Text fw={700} size="md">Flow Condition</Text>
-          <HelpTooltip label="Define when this path should be taken. If empty, it's always followed (or acts as default)." />
+          <HelpTooltip label="When this path is taken. With no condition it is always taken. Out of a gateway that chooses, a path with no condition is taken only if the gateway names it as its fallback." />
         </Group>
         
         <VisualConditionBuilder 

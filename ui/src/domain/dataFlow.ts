@@ -28,6 +28,45 @@ export interface Variable {
    * it is the commonest cause of "why is my variable empty".
    */
   always: boolean;
+  /**
+   * The values it is known to take: the choices of the form field that fills
+   * it, or what the decision table's rules answer with. Offered wherever a
+   * value is compared, so nobody has to remember how "approve" was spelled.
+   */
+  options?: string[];
+  /**
+   * True when the step that sets it can leave it empty: a decision table
+   * that matches no rule answers with nothing.
+   */
+  mayBeEmpty?: boolean;
+}
+
+/** One result column of a decision table, and the values its rules give it. */
+export interface DecisionOutputShape {
+  name: string;
+  values: string[];
+}
+
+/** What a decision table takes and answers with, as far as the diagram needs. */
+export interface DecisionShape {
+  inputs: string[];
+  outputs: DecisionOutputShape[];
+}
+
+/**
+ * What the diagram alone cannot say about the steps on it: a decision table
+ * lives elsewhere, and what it answers with is in its own definition.
+ */
+export interface DataFlowKnowledge {
+  /** By decision key. */
+  decisions?: Record<string, DecisionShape>;
+}
+
+/** A value a step adds, before it is attributed to that step. */
+interface Produced {
+  name: string;
+  options?: string[];
+  mayBeEmpty?: boolean;
 }
 
 export interface NodeDataFlow {
@@ -66,51 +105,54 @@ export function sampleDataOf(nodes: Node<BPMNNodeData>[]): Record<string, unknow
  * author mapped it to, because that mapping is the part they control and the
  * part they will read later.
  */
-function producedNames(node: Node<BPMNNodeData>, sample: Record<string, unknown>): string[] {
+function producedBy(node: Node<BPMNNodeData>, sample: Record<string, unknown>, knowledge: DataFlowKnowledge): Produced[] {
   const data = node.data;
+  const named = (names: string[]): Produced[] => names.map((name) => ({ name }));
 
   switch (node.type) {
-    case 'startEvent':
-      return Object.keys(sample);
+    case 'startEvent': {
+      // What whoever starts the process is asked for, and anything else the
+      // sample data shows it starting with. The inputs used to be left out, so
+      // a process that declared them and gave no sample started, as far as
+      // this could tell, with nothing.
+      const asked = fieldsOf(data.start_form);
+      const names = new Set(asked.map((field) => field.name));
+      return [...asked, ...named(Object.keys(sample).filter((name) => !names.has(name)))];
+    }
 
     case 'serviceTask': {
       // A connector step's output_mapping: the names its answer is stored under.
       const outputs = data.output_mapping ?? data.outputMapping;
       if (outputs && typeof outputs === 'object' && Object.keys(outputs).length > 0) {
-        return Object.keys(outputs as Record<string, unknown>);
+        return named(Object.keys(outputs as Record<string, unknown>));
       }
       // output_<theirs> = <ours>: an HTTP step's.
       const mapped = Object.entries(data)
         .filter(([key]) => key.startsWith('output_') && key !== 'output_mapping')
         .map(([, value]) => asText(value))
         .filter(Boolean);
-      if (mapped.length > 0) return mapped;
+      if (mapped.length > 0) return named(mapped);
       // A database lookup's one answer variable.
       const result = asText(data.result_variable ?? data.resultVariable);
-      return result ? [result] : [];
+      return result ? named([result]) : [];
     }
 
-    case 'businessRuleTask': {
-      const mapping = data.output_mapping ?? data.outputMapping;
-      if (mapping && typeof mapping === 'object') {
-        return Object.keys(mapping as Record<string, unknown>);
-      }
-      return [];
-    }
+    case 'businessRuleTask':
+      return decisionProduces(data, knowledge);
 
     case 'scriptTask': {
       const result = asText(data.resultVariable);
-      return result ? [result] : [];
+      return result ? named([result]) : [];
     }
 
     case 'userTask':
     case 'manualTask':
-      return formFieldNames(data);
+      return formFields(data);
 
     case 'callActivity': {
       const mapping = data.out_mapping ?? data.outMapping;
       if (mapping && typeof mapping === 'object') {
-        return Object.keys(mapping as Record<string, unknown>);
+        return named(Object.keys(mapping as Record<string, unknown>));
       }
       return [];
     }
@@ -122,14 +164,60 @@ function producedNames(node: Node<BPMNNodeData>, sample: Record<string, unknown>
   }
 }
 
+/**
+ * What a step that asks a decision table adds.
+ *
+ * With no output mapping the engine keeps every result column under its own
+ * name, so that is what is listed. This used to say such a step added nothing,
+ * while the engine added the table's whole answer. With a mapping, only the
+ * names it keeps. Either way a table can match no rule, and then each of these
+ * is empty.
+ */
+function decisionProduces(data: BPMNNodeData, knowledge: DataFlowKnowledge): Produced[] {
+  const shape = knowledge.decisions?.[asText(data.decision_key ?? data.decisionKey)];
+  const valuesOf = (output: string) => shape?.outputs.find((candidate) => candidate.name === output)?.values;
+  const mapping = data.output_mapping ?? data.outputMapping;
+
+  if (mapping && typeof mapping === 'object' && Object.keys(mapping).length > 0) {
+    return Object.entries(mapping as Record<string, unknown>).map(([name, source]) => {
+      const options = valuesOf(asText(source));
+      return { name, mayBeEmpty: true, ...(options && options.length > 0 ? { options } : {}) };
+    });
+  }
+  return (shape?.outputs ?? []).map((output) => ({
+    name: output.name,
+    mayBeEmpty: true,
+    ...(output.values.length > 0 ? { options: output.values } : {}),
+  }));
+}
+
 /** The fields a form asks a person to fill in, which become variables. */
-function formFieldNames(data: BPMNNodeData): string[] {
-  const raw = data.formDefinition;
+function formFields(data: BPMNNodeData): Produced[] {
+  return fieldsOf(data.formDefinition);
+}
+
+/** The fields of a form as it is stored: a list, or a list under "fields". */
+function fieldsOf(raw: unknown): Produced[] {
   const parsed = typeof raw === 'string' ? safeParse(raw) : raw;
-  if (!Array.isArray(parsed)) return [];
-  return parsed
-    .map((field) => (field && typeof field === 'object' ? asText((field as { id?: unknown }).id) : ''))
-    .filter(Boolean);
+  const fields = Array.isArray(parsed)
+    ? parsed
+    : parsed && typeof parsed === 'object' && Array.isArray((parsed as { fields?: unknown }).fields)
+      ? (parsed as { fields: unknown[] }).fields
+      : [];
+  const out: Produced[] = [];
+  for (const field of fields) {
+    if (!field || typeof field !== 'object') continue;
+    const { id, type, options } = field as { id?: unknown; type?: unknown; options?: unknown };
+    const name = asText(id);
+    if (!name || type === 'section') continue;
+    const choices = Array.isArray(options)
+      ? options.map((option) => asText((option as { value?: unknown } | null)?.value)).filter(Boolean)
+      : type === 'boolean'
+        ? ['true', 'false']
+        : [];
+    out.push(choices.length > 0 ? { name, options: choices } : { name });
+  }
+  return out;
 }
 
 function safeParse(value: string): unknown {
@@ -151,6 +239,7 @@ function safeParse(value: string): unknown {
 export function computeDataFlow(
   nodes: Node<BPMNNodeData>[],
   edges: Edge<BPMNEdgeData>[],
+  knowledge: DataFlowKnowledge = {},
 ): Map<string, NodeDataFlow> {
   const sample = sampleDataOf(nodes);
   const byId = new Map(nodes.map((node) => [node.id, node]));
@@ -187,10 +276,10 @@ export function computeDataFlow(
     }
 
     const before = mergeIncoming(sources, flow, byId);
-    const produces = producedNames(node, sample).map((name) => ({
-      name,
+    const produces = producedBy(node, sample, knowledge).map((produced) => ({
+      ...produced,
       producedBy: asText(node.data.label, node.id),
-      sample: sample[name],
+      sample: sample[produced.name],
       always: true,
     }));
 
@@ -243,4 +332,15 @@ function mergeVariables(groups: Variable[][]): Variable[] {
     }
   }
   return [...out.values()].sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/**
+ * What is in the bag where a path leaves its source: what a condition written
+ * on that path can read.
+ */
+export function variablesOnEdge(
+  flow: Map<string, NodeDataFlow>,
+  edge: Pick<Edge, 'source'> | null | undefined,
+): Variable[] {
+  return edge ? flow.get(edge.source)?.after ?? [] : [];
 }

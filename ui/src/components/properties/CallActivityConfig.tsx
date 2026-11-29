@@ -81,15 +81,15 @@ export function CallActivityConfig({ data, nodeId, onUpdate, instanceId, onViewI
       >
         <MappingTable
           title="GIVING IT"
-          sourceLabel="Your variable"
-          targetLabel="Its variable"
+          sourceLabel="Its variable"
+          targetLabel="From this process"
           mapping={asTextMap(data.in_mapping)}
           onUpdate={(m) => onUpdate({ in_mapping: m })}
         />
         <MappingTable
           title="TAKING BACK"
-          sourceLabel="Its variable"
-          targetLabel="Store it as"
+          sourceLabel="Store it as"
+          targetLabel="From its variables"
           mapping={asTextMap(data.out_mapping)}
           onUpdate={(m) => onUpdate({ out_mapping: m })}
         />

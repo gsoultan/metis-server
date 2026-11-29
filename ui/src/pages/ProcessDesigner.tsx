@@ -32,6 +32,8 @@ import { PropertyPanel } from '../components/PropertyPanel';
 import { DesignerModals } from '../components/DesignerModals';
 import { DeployVersionModal } from '../components/DeployVersionModal';
 import { nodeTypes } from '../components/bpmnNodeTypes';
+import { edgeTypes } from '../components/designer/edgeTypes';
+import { presentEdges } from '../domain/edgePresentation';
 import { SimulationAnswerCard, SimulationRail, SimulationTransport } from '../components/simulation';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
@@ -163,7 +165,7 @@ export function ProcessDesigner({
   );
 
   const canvasNodes = useMemo(() => decorateNodes(nodes, decoration), [nodes, decoration]);
-  const canvasEdges = useMemo(() => decorateEdges(edges, decoration), [edges, decoration]);
+  const canvasEdges = useMemo(() => decorateEdges(presentEdges(edges, nodes), decoration), [edges, nodes, decoration]);
 
   /*
    * Clicking a step in simulate mode answers it.
@@ -329,6 +331,7 @@ export function ProcessDesigner({
           onEdgeClick={onEdgeClick}
           onPaneClick={simulating ? sim.stopAnswering : onPaneClick}
           nodeTypes={nodeTypes}
+          edgeTypes={edgeTypes}
           fitView
           fitViewOptions={FIT}
           style={{ width: '100%', height: '100%' }}

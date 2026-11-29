@@ -1,0 +1,27 @@
+.caption {
+  position: absolute;
+  pointer-events: all;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: var(--mantine-color-body);
+  border: 1px solid var(--mantine-color-default-border);
+  color: var(--mantine-color-dimmed);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 6%);
+  cursor: pointer;
+}
+
+.caption[data-kind='conditional'] {
+  color: light-dark(var(--mantine-color-indigo-7), var(--mantine-color-indigo-3));
+  border-color: light-dark(var(--mantine-color-indigo-2), var(--mantine-color-indigo-8));
+}
+
+.caption[data-selected='true'] {
+  box-shadow: 0 0 0 3px light-dark(var(--mantine-color-indigo-1), var(--mantine-color-indigo-9));
+}

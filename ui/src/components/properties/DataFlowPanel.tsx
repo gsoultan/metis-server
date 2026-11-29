@@ -121,6 +121,18 @@ function VariableGroup({ title, empty, variables, icon, hasSample, accent = 'gra
                 from {variable.producedBy}
               </Text>
 
+              {variable.mayBeEmpty === true && (
+                <Tooltip
+                  multiline
+                  w={240}
+                  label="The decision table that sets this can match no rule, and then it is empty. A step that reads it should say what happens then."
+                >
+                  <Badge size="xs" variant="light" color="orange" radius="sm" leftSection={<CircleHelp size={10} />}>
+                    may be empty
+                  </Badge>
+                </Tooltip>
+              )}
+
               {!variable.always && (
                 <Tooltip
                   multiline
