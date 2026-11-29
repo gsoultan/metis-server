@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 
-import { computeDataFlow, sampleDataOf } from './dataFlow';
+import { computeDataFlow, sampleDataOf, variablesOnEdge } from './dataFlow';
 
 /**
  * The tracer answers "where did this value come from?" and "why is my variable
@@ -193,5 +193,73 @@ describe('diagrams that are still being drawn', () => {
 
   it('handles an empty diagram', () => {
     expect(computeDataFlow([], []).size).toBe(0);
+  });
+});
+
+describe('what the diagram cannot say on its own', () => {
+  const route = {
+    decisions: {
+      route: { inputs: ['submitterRole'], outputs: [{ name: 'firstApprover', values: ['operating_manager', 'unit_head'] }] },
+    },
+  };
+
+  it('takes what whoever starts the process is asked for', () => {
+    const nodes = [
+      node('start', 'startEvent', {
+        start_form: [
+          { id: 'amount', label: 'Amount', type: 'number' },
+          { id: 'kind', label: 'Kind', type: 'select', options: [{ value: 'goods', label: 'Goods' }, { value: 'travel', label: 'Travel' }] },
+        ],
+        sampleData: '{"amount": 40, "extra": true}',
+      }),
+    ];
+    const produced = computeDataFlow(nodes, []).get('start')!.produces;
+    expect(names(produced)).toEqual(['amount', 'extra', 'kind']);
+    expect(produced.find((v) => v.name === 'kind')?.options).toEqual(['goods', 'travel']);
+    expect(produced.find((v) => v.name === 'amount')?.sample).toBe(40);
+  });
+
+  it('lists a decision step’s result columns when it maps none, as the engine keeps them all', () => {
+    const nodes = [node('start', 'startEvent'), node('decide', 'businessRuleTask', { decision_key: 'route' })];
+    const produced = computeDataFlow(nodes, [edge('start', 'decide')], route).get('decide')!.produces;
+    expect(produced).toEqual([
+      { name: 'firstApprover', producedBy: 'decide', sample: undefined, always: true, mayBeEmpty: true, options: ['operating_manager', 'unit_head'] },
+    ]);
+  });
+
+  it('gives a renamed result the values of the column it comes from', () => {
+    const nodes = [
+      node('start', 'startEvent'),
+      node('decide', 'businessRuleTask', { decision_key: 'route', output_mapping: { approver: 'firstApprover' } }),
+    ];
+    const produced = computeDataFlow(nodes, [edge('start', 'decide')], route).get('decide')!.produces;
+    expect(produced.map((v) => [v.name, v.options, v.mayBeEmpty])).toEqual([['approver', ['operating_manager', 'unit_head'], true]]);
+  });
+
+  it('says nothing about a table it has not been told about', () => {
+    const nodes = [node('start', 'startEvent'), node('decide', 'businessRuleTask', { decision_key: 'unknown' })];
+    expect(computeDataFlow(nodes, [edge('start', 'decide')], route).get('decide')!.produces).toEqual([]);
+  });
+
+  it('offers a form field’s choices as the values it can hold', () => {
+    const nodes = [
+      node('start', 'startEvent'),
+      node('approve', 'userTask', {
+        formDefinition: [
+          { id: 'approval', type: 'select', options: [{ value: 'approve', label: 'Approve' }, { value: 'reject', label: 'Reject' }] },
+          { id: 'heading', type: 'section' },
+          { id: 'urgent', type: 'boolean' },
+        ],
+      }),
+    ];
+    const produced = computeDataFlow(nodes, [edge('start', 'approve')]).get('approve')!.produces;
+    expect(produced.map((v) => [v.name, v.options])).toEqual([['approval', ['approve', 'reject']], ['urgent', ['true', 'false']]]);
+  });
+
+  it('gives a path what its source leaves behind', () => {
+    const nodes = [node('start', 'startEvent'), node('decide', 'businessRuleTask', { decision_key: 'route' }), node('gw', 'exclusiveGateway')];
+    const flow = computeDataFlow(nodes, [edge('start', 'decide'), edge('decide', 'gw')], route);
+    expect(names(variablesOnEdge(flow, { source: 'gw' }))).toEqual(['firstApprover']);
+    expect(variablesOnEdge(flow, null)).toEqual([]);
   });
 });

@@ -1,0 +1,22 @@
+.option {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+
+.name {
+  font-family: var(--mantine-font-family-monospace);
+  font-size: 12px;
+}
+
+.sample {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--mantine-color-dimmed);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 45%;
+}

@@ -6,15 +6,17 @@ import {
   Text,
   Grid,
   Select,
-  TextInput,
   Box,
   Autocomplete,
+  Chip,
   Tooltip,
   ActionIcon,
   Button,
   Code as MantineCode
 } from '@mantine/core';
-import { Variable, HelpCircle, Zap, Plus, Trash2 } from 'lucide-react';
+import { HelpCircle, Zap, Plus, Trash2 } from 'lucide-react';
+import { useAvailableData } from './properties/AvailableData';
+import { ValuePicker } from './properties/ValuePicker';
 import { buildCondition, isTooRichForBuilder, parseCondition, type ComparisonOperator } from '../domain/conditionExpression';
 
 /** One row of a mapping table: this variable goes out as that field. */
@@ -55,7 +57,7 @@ export function VariablePicker({
   onChange, 
   label, 
   description,
-  placeholder = "Select or type variable",
+  placeholder = "Choose a value",
   required = false
 }: { 
   value: string, 
@@ -65,23 +67,22 @@ export function VariablePicker({
   placeholder?: string,
   required?: boolean
 }) {
-  const commonVariables = ['amount', 'status', 'approvalStatus', 'initiator', 'retryCount'];
-
+  // Offers what reaches the step or path being edited. It used to offer five
+  // names written into this file (amount, status, approvalStatus, initiator,
+  // retryCount), whatever the process in front of the author held.
   return (
-    <Autocomplete
+    <ValuePicker
       label={
         <Group gap={4} wrap="nowrap">
           <Text size="sm" fw={500}>{label}</Text>
-          <HelpTooltip label="Select an existing variable or type a new one." />
+          <HelpTooltip label="Choose a value that reaches this point of the process, or type a name." />
         </Group>
       }
       description={description}
       placeholder={placeholder}
-      data={commonVariables}
       value={value}
       onChange={onChange}
       required={required}
-      leftSection={<Variable size={14} />}
     />
   );
 }
@@ -113,6 +114,11 @@ export function VisualConditionBuilder({
   const update = (v: string, o: ComparisonOperator, val: string) => {
     onChange(buildCondition({ variable: v, operator: o, value: val }));
   };
+
+  // What the chosen value is known to hold: the choices of the form field
+  // that fills it, or what the decision table answers with.
+  const chosen = useAvailableData().variables.find((candidate) => candidate.name === variable);
+  const knownValues = chosen?.options ?? [];
 
   return (
     <Paper withBorder p="md" bg="var(--app-surface-subtle)" radius="md">
@@ -147,7 +153,7 @@ export function VisualConditionBuilder({
 
         {!tooRichToEdit && (
         <Grid gap="xs" align="flex-end">
-          <Grid.Col span={5}>
+          <Grid.Col span={12}>
             <VariablePicker
               label="Variable"
               value={variable}
@@ -157,7 +163,7 @@ export function VisualConditionBuilder({
               }}
             />
           </Grid.Col>
-          <Grid.Col span={3}>
+          <Grid.Col span={5}>
             <Select
               label="Operator"
               data={[
@@ -176,18 +182,47 @@ export function VisualConditionBuilder({
               }}
             />
           </Grid.Col>
-          <Grid.Col span={4}>
-            <TextInput
+          <Grid.Col span={7}>
+            <Autocomplete
               label="Value"
-              placeholder="e.g. 1000 or approved"
+              placeholder={knownValues.length > 0 ? 'Choose a value' : 'e.g. 1000 or approved'}
+              data={knownValues}
               value={value}
-              onChange={(e) => {
-                setValue(e.target.value);
-                update(variable, operator, e.target.value);
+              onChange={(next) => {
+                setValue(next);
+                update(variable, operator, next);
               }}
             />
           </Grid.Col>
         </Grid>
+        )}
+
+        {!tooRichToEdit && chosen && (
+          <Stack gap={6}>
+            <Text size="xs" c="dimmed">
+              <MantineCode>{chosen.name}</MantineCode> comes from <b>{chosen.producedBy}</b>
+              {chosen.mayBeEmpty === true ? '. It is empty when the table matches no rule' : ''}
+              {chosen.always === false ? '. Only some paths to here set it' : ''}
+              {knownValues.length > 0 ? '. Its known values:' : '.'}
+            </Text>
+            {knownValues.length > 0 && (
+              <Group gap={6}>
+                {knownValues.map((known) => (
+                  <Chip
+                    key={known}
+                    size="xs"
+                    checked={value === known}
+                    onChange={() => {
+                      setValue(known);
+                      update(variable, operator, known);
+                    }}
+                  >
+                    {known}
+                  </Chip>
+                ))}
+              </Group>
+            )}
+          </Stack>
         )}
 
         {!tooRichToEdit && (
