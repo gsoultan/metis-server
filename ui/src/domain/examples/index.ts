@@ -13,6 +13,7 @@ import type { CreateDefinitionPayload } from '../../services/types';
 import type { ExampleDecision } from './build';
 import { approvalProcess, approvalRouteDecision, OPERATING_MANAGERS_GROUP, UNIT_HEADS_GROUP } from './purchaseApproval';
 import { orderPolicyDecision, orderProcess } from './equipmentOrder';
+import { approvalByGradeProcess, approvalChainDecision, GRADE_TEAMS } from './approvalByGrade';
 
 export interface Example {
   id: string;
@@ -68,6 +69,26 @@ export const EXAMPLES: readonly Example[] = [
     decisions: [orderPolicyDecision],
     process: orderProcess,
   },
+  {
+    id: 'approval-by-grade',
+    title: 'Approval by department, location and grade',
+    summary:
+      'Who approves depends on who asked: their department, location and grade decide the whole chain of approvers.',
+    howTheDecisionDrives: [
+      '"Decide who approves" asks the table "Example: approval chain by department, location and grade".',
+      'The table returns every line that matches, in order, so it answers with the whole chain as a list.',
+      'Finance staff in Jakarta get SPV Jakarta, then manager Jakarta, then the head of finance. A supervisor skips the first level.',
+      'The Approve step repeats once per team in that list. A send back or a reject stops it early.',
+      'HR has no line, so an HR request ends at "No approval rule for this person". Add a line to change that.',
+    ],
+    tryIt: [
+      'Start it, type your own username, and choose Finance, Jakarta and Staff.',
+      'In your Inbox, approve it three times: as the supervisor, the manager and the head of finance.',
+      'Start it again as a Finance Supervisor in Surabaya: only two levels are asked. Then try HR.',
+    ],
+    decisions: [approvalChainDecision],
+    process: approvalByGradeProcess,
+  },
 ];
 
 /**
@@ -77,6 +98,7 @@ export const EXAMPLES: readonly Example[] = [
 export const EXAMPLE_GROUPS: ReadonlyArray<{ name: string; description: string }> = [
   { name: OPERATING_MANAGERS_GROUP, description: 'Approves requests from supervisors (example)' },
   { name: UNIT_HEADS_GROUP, description: 'Gives the final approval (example)' },
+  ...GRADE_TEAMS,
 ];
 
 /** The kinds of step the examples use together, by the palette's names. */

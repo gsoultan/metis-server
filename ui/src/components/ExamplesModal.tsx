@@ -49,7 +49,7 @@ export function ExamplesModal({ opened, onClose }: ExamplesModalProps) {
 
         {!add.isSuccess && (
           <Text size="sm">
-            Adds two working processes and the decision tables they use to this project. Open them, run them and change
+            Adds three working processes and the decision tables they use to this project. Open them, run them and change
             them. An example that is already here is left as it is.
           </Text>
         )}
@@ -95,8 +95,8 @@ export function ExamplesModal({ opened, onClose }: ExamplesModalProps) {
             checked={joinGroups}
             onChange={(event) => setJoinGroups(event.currentTarget.checked)}
             disabled={add.isPending}
-            label={`Also add the groups ${EXAMPLE_GROUPS.map((g) => g.name).join(' and ')}, with me in both`}
-            description="They are added to this project's People too, so you can act as every approver yourself. Leave it off to set the groups up yourself under People."
+            label={`Also add the ${EXAMPLE_GROUPS.length} approval groups the examples use, with me in each`}
+            description={`${EXAMPLE_GROUPS.map((g) => g.name).join(', ')}. They are added to this project's People too, so you can act as every approver yourself. Leave it off to set the groups up yourself under People.`}
           />
         )}
 
