@@ -21,6 +21,7 @@ import {
 } from '@mantine/core';
 import { Save, MousePointer2 } from 'lucide-react';
 import { CanvasToolbar } from '../components/designer/CanvasToolbar';
+import { LaneLabels } from '../components/designer/WhoLaneNode';
 import { DesignerHeader } from '../components/designer/DesignerHeader';
 import { RunHeader } from '../components/designer/RunHeader';
 import { useInstance } from '../hooks/useInstances';
@@ -36,8 +37,9 @@ import { edgeTypes } from '../components/designer/edgeTypes';
 import { presentEdges } from '../domain/edgePresentation';
 import { SimulationAnswerCard, SimulationRail, SimulationTransport } from '../components/simulation';
 import { useNavigate, useSearch } from '@tanstack/react-router';
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { decorateEdges, decorateNodes } from '../domain/simulationCanvas';
+import { nodesInLanes, WHO_LANE } from '../domain/swimlanes';
 import { answerKindFor } from '../domain/simulationScenario';
 import { canFollow } from '../domain/canvasPlacement';
 import { useProcessDesigner } from '../hooks/useProcessDesigner';
@@ -48,6 +50,10 @@ import { useAppStore } from '../store/useAppStore';
 import type { BPMNNodeData, BPMNEdgeData } from '../types/bpmn';
 
 /** A fit that keeps the diagram clear of the cards floating over the canvas. */
+/** Where the lanes view opens: clear of the header cards and the tool rail. */
+const LANE_VIEW_TOP = 110;
+const LANE_VIEW_LEFT = 0;
+
 const FIT = {
   padding: { top: '96px', left: '150px', right: '120px', bottom: '48px' },
   maxZoom: 1.1,
@@ -164,8 +170,73 @@ export function ProcessDesigner({
     [simulating, sim.nodeStates, sim.flowStates, sim.step, sim.editing, sim.run, sim.answered],
   );
 
-  const canvasNodes = useMemo(() => decorateNodes(nodes, decoration), [nodes, decoration]);
+  const decoratedNodes = useMemo(() => decorateNodes(nodes, decoration), [nodes, decoration]);
   const canvasEdges = useMemo(() => decorateEdges(presentEdges(edges, nodes), decoration), [edges, nodes, decoration]);
+
+  /*
+   * Who does what: the same steps, each moved into the lane of whoever does
+   * it. Worked out from the steps on every change, so a step whose "Who does
+   * this" is changed in its settings moves lane straight away. Nothing about
+   * the model changes, and its own layout is still there in Flow.
+   *
+   * Steps are not dragged or joined here: where a step sits is decided by
+   * who does it and when, and Flow is where the diagram is drawn.
+   */
+  const [lanes, setLanes] = useState(readLanesChoice);
+  const showLanes = lanes && !viewingRun;
+  const canvasNodes = useMemo(
+    () => (showLanes ? nodesInLanes(decoratedNodes, edges) : decoratedNodes),
+    [showLanes, decoratedNodes, edges],
+  );
+  /*
+   * Lanes run as long as the process does, so fitting the whole width shrinks
+   * a long one until nothing can be read. The view opens at its start instead,
+   * readable, with every lane in sight, and pans along like a timeline.
+   */
+  const showLaneStart = useCallback(() => {
+    if (reactFlowInstance === null || canvasRef.current === null) return;
+    const bands = reactFlowInstance.getNodes().filter((node) => node.type === WHO_LANE);
+    if (bands.length === 0) return;
+    const height = Math.max(...bands.map((band) => band.position.y + (band.height ?? 0)));
+    const room = canvasRef.current.clientHeight - LANE_VIEW_TOP - 64;
+    const zoom = Math.min(1, Math.max(0.6, room / height));
+    void reactFlowInstance.setViewport({ x: LANE_VIEW_LEFT, y: LANE_VIEW_TOP, zoom }, { duration: 200 });
+  }, [reactFlowInstance]);
+
+  const changeLanes = useCallback(
+    (next: boolean) => {
+      setLanes(next);
+      rememberLanesChoice(next);
+      // After React Flow has the new places, or it frames the old ones.
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => (next ? showLaneStart() : reactFlowInstance?.fitView(FIT))),
+      );
+    },
+    [reactFlowInstance, showLaneStart],
+  );
+
+  // A process opened straight into lanes starts at its beginning too.
+  const framedLanesFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (!showLanes || nodes.length === 0 || reactFlowInstance === null) return;
+    const key = `${processKey}:${nodes.length}`;
+    if (framedLanesFor.current === key) return;
+    framedLanesFor.current = key;
+    requestAnimationFrame(() => requestAnimationFrame(showLaneStart));
+  }, [showLanes, nodes.length, processKey, reactFlowInstance, showLaneStart]);
+  const onCanvasNodesChange = useMemo<typeof onNodesChange>(
+    () =>
+      showLanes
+        ? (changes) =>
+            onNodesChange(
+              changes.filter(
+                (change) =>
+                  (change.type === 'select' || change.type === 'dimensions') && !change.id.startsWith(`${WHO_LANE}:`),
+              ),
+            )
+        : onNodesChange,
+    [showLanes, onNodesChange],
+  );
 
   /*
    * Clicking a step in simulate mode answers it.
@@ -310,22 +381,22 @@ export function ProcessDesigner({
 
       <Box style={{ flex: 1, display: 'flex', minHeight: 0, overflow: 'hidden' }}>
         <Box ref={canvasRef} className={classes.canvas}>
-        <NodeActionsContext.Provider value={simulating || viewingRun ? null : nodeActions}>
+        <NodeActionsContext.Provider value={simulating || viewingRun || showLanes ? null : nodeActions}>
         <ReactFlow<Node<BPMNNodeData>, Edge<BPMNEdgeData>>
           proOptions={{ hideAttribution: true }}
           nodes={canvasNodes}
           edges={canvasEdges}
-          onNodesChange={onNodesChange}
+          onNodesChange={onCanvasNodesChange}
           onEdgesChange={onEdgesChange}
-          onConnect={viewingRun ? undefined : onConnect}
+          onConnect={viewingRun || showLanes ? undefined : onConnect}
           onInit={setReactFlowInstance}
           onMouseMove={onMouseMove}
-          onDrop={viewingRun ? undefined : onDrop}
-          onDragOver={viewingRun ? undefined : onDragOver}
-          nodesDraggable={!viewingRun}
-          nodesConnectable={!viewingRun}
-          edgesReconnectable={!viewingRun}
-          deleteKeyCode={viewingRun ? null : undefined}
+          onDrop={viewingRun || showLanes ? undefined : onDrop}
+          onDragOver={viewingRun || showLanes ? undefined : onDragOver}
+          nodesDraggable={!viewingRun && !showLanes}
+          nodesConnectable={!viewingRun && !showLanes}
+          edgesReconnectable={!viewingRun && !showLanes}
+          deleteKeyCode={viewingRun || showLanes ? null : undefined}
           onNodeClick={simulating ? onSimulationNodeClick : onNodeClick}
           onNodeDragStop={onNodeDragStop}
           onEdgeClick={onEdgeClick}
@@ -336,6 +407,14 @@ export function ProcessDesigner({
           fitViewOptions={FIT}
           style={{ width: '100%', height: '100%' }}
         >
+          {showLanes && nodes.length > 0 && !simulating && (
+            <Panel position="bottom-center">
+              <Text size="xs" c="dimmed" className={classes.lanesHint}>
+                A step moves lane when you change who does it. Draw and join steps in Flow.
+              </Text>
+            </Panel>
+          )}
+          {showLanes && <LaneLabels bands={canvasNodes} />}
           <Background
             variant={BackgroundVariant.Dots}
             gap={22}
@@ -351,8 +430,8 @@ export function ProcessDesigner({
             pannable
             zoomable
             ariaLabel="Overview of the whole diagram"
-            position="bottom-left"
-            style={{ marginLeft: 76 }}
+            position={showLanes ? 'bottom-right' : 'bottom-left'}
+            style={showLanes ? undefined : { marginLeft: 76 }}
             className={classes.minimap}
             maskColor="light-dark(rgba(241, 243, 245, 0.7), rgba(26, 27, 30, 0.7))"
             nodeBorderRadius={6}
@@ -432,6 +511,8 @@ export function ProcessDesigner({
               lastSaved={lastSaved}
               deployedVersion={designer.deployed?.version ?? null}
               simulating={simulating}
+              lanes={showLanes}
+              onLanesChange={changeLanes}
               onModeChange={(mode) =>
                 navigate({
                   to: '/designer',
@@ -458,7 +539,7 @@ export function ProcessDesigner({
             tools in a rail down the left, the building blocks in a flyout from
             its "+", and a step's settings in a card on the right.
           */}
-          {!simulating && !viewingRun && (
+          {!simulating && !viewingRun && !showLanes && (
             <Box className={classes.rail}>
               <CanvasToolbar
                 vertical
@@ -592,4 +673,23 @@ export function ProcessDesigner({
       )}
     </Box>
   );
+}
+
+const LANES_KEY = 'metis.designer.lanes';
+
+/** Whether this browser last looked at a process as lanes. Only a convenience. */
+function readLanesChoice(): boolean {
+  try {
+    return window.localStorage.getItem(LANES_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function rememberLanesChoice(lanes: boolean): void {
+  try {
+    window.localStorage.setItem(LANES_KEY, lanes ? '1' : '0');
+  } catch {
+    // Private windows and blocked storage: the view still switches.
+  }
 }

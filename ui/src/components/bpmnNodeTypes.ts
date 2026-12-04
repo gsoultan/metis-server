@@ -16,6 +16,8 @@ import {
   SubProcessNode,
   TaskNode,
 } from './BPMNNodes';
+import { WhoLaneNode } from './designer/WhoLaneNode';
+import { WHO_LANE } from '../domain/swimlanes';
 
 export const nodeTypes = {
   startEvent: StartNode,
@@ -40,4 +42,5 @@ export const nodeTypes = {
   eventBasedGateway: GatewayNode,
   pool: PoolNode,
   lane: LaneNode,
+  [WHO_LANE]: WhoLaneNode,
 };
