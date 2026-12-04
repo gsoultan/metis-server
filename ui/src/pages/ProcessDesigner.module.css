@@ -49,3 +49,13 @@
   background-color: var(--mantine-color-body);
   box-shadow: 0 18px 48px -18px rgba(15, 23, 42, 0.35);
 }
+
+/* The one line under the lanes view that says how to move a step. */
+.lanesHint {
+  background: var(--mantine-color-body);
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: var(--mantine-radius-xl);
+  padding: 6px 14px;
+  margin-bottom: 8px;
+  box-shadow: var(--mantine-shadow-xs);
+}

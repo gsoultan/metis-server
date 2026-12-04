@@ -28,6 +28,9 @@ interface DesignerHeaderProps {
   deployedVersion: number | null;
   simulating: boolean;
   onModeChange: (mode: 'design' | 'simulate') => void;
+  /** Whether the canvas shows who does what, one lane for each party. */
+  lanes: boolean;
+  onLanesChange: (lanes: boolean) => void;
   issues: ValidationIssue[];
   onSelectIssue: (id: string) => void;
   onBack: () => void;
@@ -60,6 +63,8 @@ export function DesignerHeader({
   deployedVersion,
   simulating,
   onModeChange,
+  lanes,
+  onLanesChange,
   issues,
   onSelectIssue,
   onBack,
@@ -131,6 +136,23 @@ export function DesignerHeader({
           thing you are editing, on the diagram you are looking at. In the URL
           so the mode is linkable.
         */}
+        {/*
+          Two drawings of one process: the paths it takes, and who does each
+          step. The lanes are read from each step's "Who does this", so there is
+          nothing to draw and nothing to keep in step by hand.
+        */}
+        <SegmentedControl
+          size="xs"
+          radius="md"
+          value={lanes ? 'lanes' : 'flow'}
+          onChange={(value) => onLanesChange(value === 'lanes')}
+          data={[
+            { value: 'flow', label: 'Flow' },
+            { value: 'lanes', label: 'Who does what' },
+          ]}
+          aria-label="Show the flow, or who does each step"
+        />
+
         <SegmentedControl
           size="xs"
           radius="md"
