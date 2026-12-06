@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react';
 import { hasRole } from '../../domain/access';
 import { PRIVILEGED_ROLE } from '../../domain/roles';
+import { onTeam, usePlatformStanding } from '../../hooks/usePlatformStanding';
 import { useViewerAccess } from '../../hooks/useViewerAccess';
 import { useAppStore } from '../../store/useAppStore';
 import { AccountMenu } from './AccountMenu';
@@ -163,12 +164,13 @@ export function Sidebar() {
   const { t } = useTranslation();
   const collapsed = !sidebarExpanded;
   const isAdministrator = hasRole(useViewerAccess(), PRIVILEGED_ROLE);
+  const isPlatformTeam = onTeam(usePlatformStanding().data);
   const location = useNavLocation();
   const visibleSections = sections
     .map((section) => ({
       ...section,
       items: section.items
-        .filter((item) => !item.adminOnly || isAdministrator)
+        .filter((item) => (!item.adminOnly || isAdministrator) && (!item.platformOnly || isPlatformTeam))
         .map((item) =>
           item.children
             ? { ...item, children: item.children.filter((child) => !child.adminOnly || isAdministrator) }

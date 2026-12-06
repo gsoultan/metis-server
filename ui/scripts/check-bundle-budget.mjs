@@ -41,8 +41,12 @@ const BUDGETS = {
    *  Raised from 346 when the redesign gave the theme a dark scale, frame and
    *  page tones and form defaults, and the English catalogue the sidebar's
    *  sub-menu words: 0.7 kB, to 346.4. The theme paints the first screen, so
-   *  it cannot wait for a lazy route. */
-  initialTotal: 348,
+   *  it cannot wait for a lazy route. Raised from 348 when the Global pages
+   *  added their words to the English catalogue and the menu its Global
+   *  section: the pages themselves load on their own routes, and the banner
+   *  only for the platform team, but the fallback catalogue ships with the
+   *  first paint: 1.9 kB, to 349.7. */
+  initialTotal: 352,
   /** The single largest eager chunk, to catch one dependency swallowing the
    *  app. Linux measures 108.8; macOS 108.0. */
   largestChunk: 112,

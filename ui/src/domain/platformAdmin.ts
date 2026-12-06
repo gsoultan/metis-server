@@ -12,8 +12,12 @@ export interface PlatformAdminRefusal {
 
 const ACCOUNT_ID = /account id,?\s+([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i;
 
-/** The refusal in message, or null for any other error. */
+/**
+ * The refusal in message, or null for any other error. The engine's gate names
+ * METIS_PLATFORM_ADMINS; the platform team's own pages refuse with "for the
+ * platform team only".
+ */
 export function platformAdminRefusal(message: string | undefined | null): PlatformAdminRefusal | null {
-  if (!message || !message.includes('METIS_PLATFORM_ADMINS')) return null;
+  if (!message || !(message.includes('METIS_PLATFORM_ADMINS') || message.includes('platform team only'))) return null;
   return { accountId: ACCOUNT_ID.exec(message)?.[1] ?? '' };
 }
