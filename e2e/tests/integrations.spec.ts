@@ -5,13 +5,21 @@ import { expect, test, uniqueName } from '../support/test';
 /**
  * Whether the admin may see the installation-wide pages.
  *
- * With one organization its administrators run the installation. Once there
- * is a second, the server settings and upgrades are for platform
- * administrators only (METIS_PLATFORM_ADMINS), and the pages say so instead.
- * The administration spec adds organizations, so which of the two holds
- * depends on what ran before; each test asserts the one that applies.
+ * The engine admits the platform team (its owner and super admins) and the
+ * accounts the operator names in METIS_PLATFORM_ADMINS, and asks them with
+ * GET /platform/me. The account that set the server up is its owner. An engine
+ * from before the platform team has no such route: there, with one
+ * organization its administrators run the installation, and once there is a
+ * second the pages say who may instead. The administration spec adds
+ * organizations, so which holds depends on what ran before; each test asserts
+ * the one that applies.
  */
 async function installationWide(api: import('@playwright/test').APIRequestContext): Promise<boolean> {
+  const standing = await api.get('/api/v1/platform/me');
+  if (standing.ok()) {
+    const me = (await standing.json()) as { role?: string; named_by_operator?: boolean };
+    return !!me.role || !!me.named_by_operator;
+  }
   const response = await api.get('/api/v1/organizations');
   expect(response.ok()).toBe(true);
   const { organizations } = (await response.json()) as { organizations: unknown[] };
