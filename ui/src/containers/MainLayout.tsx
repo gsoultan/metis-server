@@ -9,6 +9,7 @@ import { AppHeader, RuntimeBanner, Sidebar, UpgradeBanner } from '../components/
 import { EmptyState } from '../components/state';
 import { selectionNeedsUpdate, resolveSelection } from '../domain/activeSelection';
 import { useOrganizations, useSwitchOrganization } from '../hooks/useOrganization';
+import { onTeam, usePlatformStanding } from '../hooks/usePlatformStanding';
 import { useProjects } from '../hooks/useProcess';
 import { useAppStore } from '../store/useAppStore';
 import classes from './MainLayout.module.css';
@@ -16,6 +17,12 @@ import classes from './MainLayout.module.css';
 interface MainLayoutProps {
   children: React.ReactNode;
 }
+
+// Loaded on its own: only the platform team ever sees it, so the first page
+// everybody else opens does not carry it.
+const AssignmentBanner = React.lazy(() =>
+  import('../components/shell/AssignmentBanner').then((m) => ({ default: m.AssignmentBanner })),
+);
 
 const NAV_WIDTH_EXPANDED = 236;
 const NAV_WIDTH_COLLAPSED = 68;
@@ -45,6 +52,7 @@ export function MainLayout({ children }: MainLayoutProps) {
   const { data: organizationsData } = useOrganizations();
   const { data: projectsData } = useProjects(currentOrganizationId);
   const location = useLocation();
+  const isPlatformTeam = onTeam(usePlatformStanding().data);
 
   // A fresh [] each render would restart the effect below on every render.
   const organizations = useMemo(
@@ -87,7 +95,7 @@ export function MainLayout({ children }: MainLayoutProps) {
   const isDesigner = location.pathname.includes('/designer');
   const worksWithoutProject =
     location.pathname === '/' ||
-    ['/projects', '/organizations', '/users', '/groups', '/audit', '/settings', '/profile', '/upgrades', '/environments', '/servers'].some((path) =>
+    ['/projects', '/organizations', '/users', '/groups', '/audit', '/settings', '/profile', '/upgrades', '/environments', '/servers', '/platform'].some((path) =>
       location.pathname.includes(path),
     );
 
@@ -126,6 +134,11 @@ export function MainLayout({ children }: MainLayoutProps) {
         <div className={classes.panel} data-full-bleed={isDesigner || undefined}>
         <RuntimeBanner />
         <UpgradeBanner />
+        {isPlatformTeam && (
+          <React.Suspense fallback={null}>
+            <AssignmentBanner />
+          </React.Suspense>
+        )}
         {/*
           A max width on text-and-table content. Without one, a table stretches
           to whatever the monitor is, and the eye loses the row it was reading

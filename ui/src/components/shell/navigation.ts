@@ -3,7 +3,9 @@
  * at. The sidebar draws it; the page header reads where a page sits in it.
  */
 import {
+  Activity,
   Archive,
+  Building2,
   PackageCheck,
   Contact,
   Cog,
@@ -15,6 +17,7 @@ import {
   Table2,
   TerminalSquare,
   Users,
+  UsersRound,
   Zap,
   type LucideIcon,
 } from 'lucide-react';
@@ -35,6 +38,8 @@ export interface NavLeaf {
   hint?: string;
   activeOn?: (location: NavLocation) => boolean;
   adminOnly?: boolean;
+  /** For the platform team only: the Global pages. */
+  platformOnly?: boolean;
 }
 
 export interface NavItem extends NavLeaf {
@@ -137,6 +142,29 @@ export const sections: NavSection[] = [
           { label: 'nav.settings', to: '/settings' },
         ],
       },
+    ],
+  },
+  {
+    // What the platform team runs above every organization. Shown only to the
+    // team, which the engine says through GET /platform/me.
+    label: 'nav.sectionGlobal',
+    items: [
+      {
+        icon: Activity,
+        label: 'nav.platformOverview',
+        to: '/platform',
+        hint: 'Servers, databases and each organization’s use',
+        platformOnly: true,
+        activeOn: ({ pathname }) => pathname === '/platform',
+      },
+      {
+        icon: Building2,
+        label: 'nav.platformOrganizations',
+        to: '/platform/organizations',
+        hint: 'Every organization on this installation',
+        platformOnly: true,
+      },
+      { icon: UsersRound, label: 'nav.platformTeam', to: '/platform/team', hint: 'Who runs the platform', platformOnly: true },
     ],
   },
 ];

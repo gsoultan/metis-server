@@ -14,6 +14,10 @@ describe('the platform administrators’ refusal', () => {
     expect(platformAdminRefusal('forbidden: add yourself to METIS_PLATFORM_ADMINS')).toEqual({ accountId: '' });
   });
 
+  it('is recognised in the platform team’s own words', () => {
+    expect(platformAdminRefusal('forbidden: this is for the platform team only')).toEqual({ accountId: '' });
+  });
+
   it('is not any other error', () => {
     expect(platformAdminRefusal('forbidden: you are not an administrator')).toBeNull();
     expect(platformAdminRefusal('')).toBeNull();
