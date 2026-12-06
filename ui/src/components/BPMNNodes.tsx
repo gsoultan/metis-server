@@ -513,7 +513,7 @@ export const SubProcessNode = ({ data, selected }: NodeProps) => (
     style={{ 
       minWidth: 400,
       minHeight: 250,
-      backgroundColor: 'rgba(var(--mantine-color-indigo-0-rgb), 0.1)',
+      backgroundColor: 'light-dark(rgba(var(--mantine-color-indigo-0-rgb), 0.4), rgba(var(--mantine-color-indigo-9-rgb), 0.12))',
       border: `2px dashed var(--mantine-color-indigo-4)`,
       borderColor: selected ? `var(--mantine-color-indigo-6)` : undefined,
       transition: 'all 0.2s ease',
@@ -543,7 +543,7 @@ export const PoolNode = ({ data, selected }: NodeProps) => (
       minWidth: 800,
       minHeight: 200,
       backgroundColor: 'var(--app-surface-subtle)',
-      border: `1px solid var(--mantine-color-gray-4)`,
+      border: `1px solid var(--mantine-color-default-border)`,
       borderColor: selected ? `var(--mantine-color-blue-6)` : undefined,
       display: 'flex',
       flexDirection: 'row',
@@ -553,7 +553,7 @@ export const PoolNode = ({ data, selected }: NodeProps) => (
   >
     <Box style={{ 
       width: 40, 
-      borderRight: '1px solid var(--mantine-color-gray-4)',
+      borderRight: '1px solid var(--mantine-color-default-border)',
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'center',
@@ -578,7 +578,7 @@ export const LaneNode = ({ data, selected }: NodeProps) => (
       minWidth: 760,
       minHeight: 100,
       backgroundColor: 'transparent',
-      border: `1px solid var(--mantine-color-gray-3)`,
+      border: `1px solid var(--mantine-color-default-border)`,
       borderColor: selected ? `var(--mantine-color-blue-4)` : undefined,
       display: 'flex',
       flexDirection: 'row',
@@ -587,11 +587,11 @@ export const LaneNode = ({ data, selected }: NodeProps) => (
   >
     <Box style={{ 
       width: 30, 
-      borderRight: '1px solid var(--mantine-color-gray-3)',
+      borderRight: '1px solid var(--mantine-color-default-border)',
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: 'rgba(var(--mantine-color-gray-1-rgb), 0.5)'
+      backgroundColor: 'var(--app-surface-subtle)'
     }}>
        <Text style={{ transform: 'rotate(-90deg)', whiteSpace: 'nowrap' }} fw={600} size="xs">
          {data.label as string || 'Lane'}

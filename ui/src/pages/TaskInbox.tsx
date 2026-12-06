@@ -423,7 +423,7 @@ function TaskCard({ task, isSelected, onToggleSelection, onClaim, onComplete, on
         </Group>
 
         <Group gap="xs">
-          <Clock size={12} color={isOverdue ? "var(--mantine-color-red-6)" : "var(--mantine-color-gray-6)"} />
+          <Clock size={12} color={isOverdue ? "var(--mantine-color-red-6)" : "var(--mantine-color-dimmed)"} />
           <Group gap={4}>
             <Text size="xs" c={isOverdue ? "red.6" : "dimmed"}>
               {task.dueDate ? dayjs(task.dueDate).fromNow() : 'No due date'}
@@ -525,7 +525,7 @@ function KanbanView({ tasks, selectedTaskIds, onToggleSelection, onClaim, onUncl
               ))}
               {col.cards.length === 0 && (
                 <Stack align="center" py={40} gap="xs">
-                  <ClipboardList size={24} color="var(--mantine-color-gray-4)" />
+                  <ClipboardList size={24} color="var(--mantine-color-dimmed)" />
                   <Text size="xs" c="dimmed">No tasks in this stage</Text>
                 </Stack>
               )}

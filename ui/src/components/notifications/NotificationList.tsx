@@ -83,7 +83,7 @@ function NothingToShow({ loading, failed }: { loading: boolean; failed: boolean 
   }
   return (
     <Stack align="center" py={40} gap="xs">
-      <Bell size={32} color="var(--mantine-color-gray-4)" />
+      <Bell size={32} color="var(--mantine-color-dimmed)" />
       <Text size="sm" c="dimmed" ta="center" px="md">
         {failed
           ? 'Your notifications could not be loaded. Close this and open it again to try again.'
@@ -109,7 +109,7 @@ function NotificationItem({
       bg={n.is_read ? 'transparent' : 'blue.0'}
       style={{
         cursor: 'pointer',
-        borderBottom: '1px solid var(--mantine-color-gray-2)',
+        borderBottom: '1px solid var(--mantine-color-default-border)',
       }}
       onClick={() => !n.is_read && onRead(n.id)}
     >

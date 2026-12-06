@@ -3,7 +3,12 @@
   line-height: 1.5;
   font-weight: 400;
 
-  color-scheme: light dark;
+  /*
+   * Follow the theme the app is in, not the one the computer is in. Every
+   * light-dark() in the app reads this: left at "light dark", a computer in dark
+   * mode turned the light theme's lanes, panels and borders dark.
+   */
+  color-scheme: var(--mantine-color-scheme, light);
 
   font-synthesis: none;
   text-rendering: optimizeLegibility;
