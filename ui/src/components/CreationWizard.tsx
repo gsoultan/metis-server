@@ -219,7 +219,7 @@ function TypeButton({ icon, title, description, color, onClick, active }: TypeBu
         transition: 'all 0.2s ease',
         '&:hover': {
           backgroundColor: 'var(--app-surface-subtle)',
-          borderColor: active ? `var(--mantine-color-${color}-6)` : 'var(--mantine-color-gray-3)',
+          borderColor: active ? `var(--mantine-color-${color}-6)` : 'var(--mantine-color-default-border)',
           transform: 'translateY(-2px)',
         }
       })}

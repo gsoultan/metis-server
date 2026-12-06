@@ -18,6 +18,7 @@ import {
   Badge,
   Notification,
   Box,
+  useComputedColorScheme,
 } from '@mantine/core';
 import { Save, MousePointer2 } from 'lucide-react';
 import { CanvasToolbar } from '../components/designer/CanvasToolbar';
@@ -69,6 +70,8 @@ export function ProcessDesigner({
   onViewInstance?: (id: string, defId: string) => void;
 }) {
   const search = useSearch({ from: '/_authenticated/designer' });
+  // React Flow's minimap, controls and edges follow the app's theme, not the computer's.
+  const colorMode = useComputedColorScheme('light');
 
   const designer = useProcessDesigner({
     definitionId,
@@ -384,6 +387,7 @@ export function ProcessDesigner({
         <NodeActionsContext.Provider value={simulating || viewingRun || showLanes ? null : nodeActions}>
         <ReactFlow<Node<BPMNNodeData>, Edge<BPMNEdgeData>>
           proOptions={{ hideAttribution: true }}
+          colorMode={colorMode}
           nodes={canvasNodes}
           edges={canvasEdges}
           onNodesChange={onCanvasNodesChange}
@@ -437,14 +441,16 @@ export function ProcessDesigner({
             nodeBorderRadius={6}
             nodeStrokeWidth={2}
             nodeStrokeColor={(n) => {
-              if (n.type === 'startEvent') return '#40c057';
-              if (n.type === 'endEvent') return '#fa5252';
-              return '#748ffc';
+              if (n.type === WHO_LANE) return 'var(--mantine-color-default-border)';
+              if (n.type === 'startEvent') return 'var(--mantine-color-green-6)';
+              if (n.type === 'endEvent') return 'var(--mantine-color-red-6)';
+              return 'var(--mantine-color-indigo-4)';
             }}
             nodeColor={(n) => {
-              if (n.type === 'startEvent') return '#ebfbee';
-              if (n.type === 'endEvent') return '#fff5f5';
-              return '#edf2ff';
+              if (n.type === WHO_LANE) return n.data.shaded ? 'var(--app-surface-subtle)' : 'var(--mantine-color-body)';
+              if (n.type === 'startEvent') return 'var(--mantine-color-green-light)';
+              if (n.type === 'endEvent') return 'var(--mantine-color-red-light)';
+              return 'var(--mantine-color-indigo-light)';
             }}
           />
           )}

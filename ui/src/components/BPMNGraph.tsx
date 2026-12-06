@@ -8,7 +8,7 @@ import {
   BackgroundVariant,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
-import { Box } from '@mantine/core';
+import { Box, useComputedColorScheme } from '@mantine/core';
 import { nodeTypes } from './bpmnNodeTypes';
 
 interface BPMNNode {
@@ -60,6 +60,9 @@ export function BPMNGraph({ nodes = [], flows = [], heatmapData = {}, isReadOnly
     }));
   }, [flows]);
 
+  // React Flow's own controls and edges follow the app's theme, not the computer's.
+  const colorMode = useComputedColorScheme('light');
+
   return (
     <Box style={{ 
       height: 450, 
@@ -70,6 +73,7 @@ export function BPMNGraph({ nodes = [], flows = [], heatmapData = {}, isReadOnly
       boxShadow: 'var(--mantine-shadow-sm)'
     }}>
       <ReactFlow
+        colorMode={colorMode}
         nodes={reactFlowNodes}
         edges={reactFlowEdges}
         nodeTypes={nodeTypes}
@@ -78,12 +82,12 @@ export function BPMNGraph({ nodes = [], flows = [], heatmapData = {}, isReadOnly
         nodesConnectable={!isReadOnly}
         elementsSelectable={!isReadOnly}
         defaultEdgeOptions={{
-          style: { strokeWidth: 2, stroke: 'var(--mantine-color-gray-4)' },
+          style: { strokeWidth: 2, stroke: 'light-dark(var(--mantine-color-gray-4), var(--mantine-color-dark-3))' },
           type: 'smoothstep',
           animated: true,
         }}
       >
-        <Background variant={BackgroundVariant.Dots} gap={20} size={1} color="var(--mantine-color-gray-2)" />
+        <Background variant={BackgroundVariant.Dots} gap={20} size={1} color="light-dark(var(--mantine-color-gray-3), var(--mantine-color-dark-4))" />
         <Controls />
       </ReactFlow>
     </Box>

@@ -226,7 +226,7 @@ export function VisualConditionBuilder({
         )}
 
         {!tooRichToEdit && (
-          <Box p="xs" bg="var(--mantine-color-body)" style={{ border: '1px dashed var(--mantine-color-gray-3)', borderRadius: '4px' }}>
+          <Box p="xs" bg="var(--mantine-color-body)" style={{ border: '1px dashed var(--mantine-color-default-border)', borderRadius: '4px' }}>
             <Text size="xs" c="dimmed">Resulting expression:</Text>
             <MantineCode block>{condition || '(empty)'}</MantineCode>
           </Box>
@@ -278,7 +278,7 @@ export function VisualDataMapper({
         </Group>
 
         {mappings.length === 0 ? (
-          <Box py="md" style={{ textAlign: 'center', border: '1px dashed var(--mantine-color-gray-3)', borderRadius: '4px' }}>
+          <Box py="md" style={{ textAlign: 'center', border: '1px dashed var(--mantine-color-default-border)', borderRadius: '4px' }}>
             <Text size="xs" c="dimmed">No mappings defined yet.</Text>
           </Box>
         ) : (

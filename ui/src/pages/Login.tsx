@@ -310,7 +310,7 @@ export function Login({ redirectTo, reason }: { redirectTo?: string; reason?: Si
                       styles={{
                         label: { fontWeight: 600, marginBottom: 6, fontSize: 13 },
                         input: { 
-                          border: '1.5px solid var(--mantine-color-gray-3)',
+                          border: '1.5px solid var(--mantine-color-default-border)',
                           transition: 'border-color 0.2s ease, box-shadow 0.2s ease',
                         },
                       }}
@@ -326,7 +326,7 @@ export function Login({ redirectTo, reason }: { redirectTo?: string; reason?: Si
                       styles={{
                         label: { fontWeight: 600, marginBottom: 6, fontSize: 13 },
                         input: { 
-                          border: '1.5px solid var(--mantine-color-gray-3)',
+                          border: '1.5px solid var(--mantine-color-default-border)',
                           transition: 'border-color 0.2s ease, box-shadow 0.2s ease',
                         },
                       }}
