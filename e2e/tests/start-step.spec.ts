@@ -136,7 +136,7 @@ test.describe('how a process starts', () => {
     await setup.getByRole('button', { name: 'Add a field' }).click();
     await setup.getByRole('textbox', { name: 'Question' }).fill('Reason');
     // Typed a key at a time, as a person does: the box keeps the cursor.
-    const variable = setup.getByRole('textbox', { name: 'Name in the process' });
+    const variable = setup.getByRole('combobox', { name: 'Name in the process' });
     await variable.clear();
     await variable.pressSequentially('reason');
     await expect(variable).toHaveValue('reason');
@@ -169,6 +169,6 @@ test.describe('how a process starts', () => {
     await designer.openFromProcesses(name);
     const reopened = await designer.openTab('Request received', 'Setup');
     await reopened.getByRole('button', { name: /^Reason, Short text, required$/ }).click();
-    await expect(reopened.getByRole('textbox', { name: 'Name in the process' })).toHaveValue('reason');
+    await expect(reopened.getByRole('combobox', { name: 'Name in the process' })).toHaveValue('reason');
   });
 });
