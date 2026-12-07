@@ -13,8 +13,9 @@ import (
 	"os"
 	"testing"
 
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/stdlib"
+	"github.com/gsoultan/caduceus"
+	"github.com/gsoultan/caduceus/stdlib"
+	"github.com/gsoultan/caduceus/wire"
 )
 
 // DSNEnv names the database tests run against.
@@ -33,11 +34,11 @@ func Open(t *testing.T) *sql.DB {
 	}
 	schema := "identity_test_" + hex.EncodeToString(raw)
 
-	cfg, err := pgx.ParseConfig(dsn)
+	cfg, err := wire.ParseConfig(dsn)
 	if err != nil {
 		t.Fatal(err)
 	}
-	admin := stdlib.OpenDB(*cfg)
+	admin := stdlib.OpenDB(cfg, caduceus.Options{})
 	ctx := context.Background()
 	if _, err := admin.ExecContext(ctx, `CREATE SCHEMA `+schema); err != nil {
 		t.Fatal(err)
@@ -47,11 +48,19 @@ func Open(t *testing.T) *sql.DB {
 		_ = admin.Close()
 	})
 
+	if cfg.RuntimeParams == nil {
+		cfg.RuntimeParams = map[string]string{}
+	}
 	cfg.RuntimeParams["search_path"] = schema
-	db := stdlib.OpenDB(*cfg)
+	db := stdlib.OpenDB(cfg, caduceus.Options{})
 	t.Cleanup(func() { _ = db.Close() })
-	if _, err := db.ExecContext(ctx, `CREATE TABLE organizations (id uuid PRIMARY KEY); CREATE TABLE users (id uuid PRIMARY KEY, password_hash text)`); err != nil {
-		t.Fatal(err)
+	for _, ddl := range []string{
+		`CREATE TABLE organizations (id uuid PRIMARY KEY)`,
+		`CREATE TABLE users (id uuid PRIMARY KEY, password_hash text)`,
+	} {
+		if _, err := db.ExecContext(ctx, ddl); err != nil {
+			t.Fatal(err)
+		}
 	}
 	return db
 }
