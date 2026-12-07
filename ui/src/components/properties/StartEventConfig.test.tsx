@@ -106,7 +106,9 @@ describe('what a process starts with', () => {
 
   it('shows the inputs the engine holds a start to', () => {
     const html = panel({ start_form: [amount] });
-    expect(labelledControl(html, 'Field ID (Variable Key)')?.value).toBe('amount');
+    // Each input is a line naming its question, its kind and the name it is saved under.
+    expect(visibleText(html)).toContain('Amount');
+    expect(visibleText(html)).toContain('Number · amount');
     expect(visibleText(html)).toContain('A start that leaves out a required one is refused, however it arrives.');
   });
 
