@@ -5,7 +5,7 @@ go 1.27.4
 require (
 	github.com/google/uuid v1.6.0
 	github.com/gsoultan/caduceus v0.2.5
-	github.com/gsoultan/metis v0.9.9
+	github.com/gsoultan/metis v1.0.0
 	golang.org/x/crypto v0.59.0
 )
 
