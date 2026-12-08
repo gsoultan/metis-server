@@ -132,14 +132,15 @@ test.describe('how a process starts', () => {
     const message = `${key}_claimed`;
     await setup.getByRole('textbox', { name: 'Message name' }).fill(message);
 
-    await setup.getByRole('button', { name: 'Add Field' }).click();
-    await setup.getByRole('textbox', { name: 'Field label' }).fill('Reason');
+    // A new field opens ready to edit.
+    await setup.getByRole('button', { name: 'Add a field' }).click();
+    await setup.getByRole('textbox', { name: 'Question' }).fill('Reason');
     // Typed a key at a time, as a person does: the box keeps the cursor.
-    const variable = setup.getByRole('textbox', { name: 'Field ID (Variable Key)' });
+    const variable = setup.getByRole('combobox', { name: 'Name in the process' });
     await variable.clear();
     await variable.pressSequentially('reason');
     await expect(variable).toHaveValue('reason');
-    await setup.getByRole('checkbox', { name: 'Required' }).check();
+    await setup.getByRole('switch', { name: 'Required' }).check();
     await designer.deploy('v2');
 
     // However it arrives: the message that starts this process is refused without it.
@@ -167,6 +168,7 @@ test.describe('how a process starts', () => {
     // Reopened, the designer still shows the input.
     await designer.openFromProcesses(name);
     const reopened = await designer.openTab('Request received', 'Setup');
-    await expect(reopened.getByRole('textbox', { name: 'Field ID (Variable Key)' })).toHaveValue('reason');
+    await reopened.getByRole('button', { name: /^Reason, Short text, required$/ }).click();
+    await expect(reopened.getByRole('combobox', { name: 'Name in the process' })).toHaveValue('reason');
   });
 });

@@ -25,6 +25,8 @@ import { CheckCircle, Info } from 'lucide-react';
 import { useTaskForm } from '../hooks/useTaskForm';
 import { asText, asNumber } from '../types/bpmn';
 
+const FORM_BREAKPOINTS = { xs: '320px', sm: '520px', md: '720px', lg: '960px', xl: '1200px' };
+
 interface TaskFormProps {
   fields: FormField[];
   variables: Record<string, unknown>;
@@ -110,7 +112,7 @@ export function TaskForm({ fields, variables, onSubmit, loading, submit, onCance
         <Select
           label={field.label}
           description={field.description}
-          placeholder={field.placeholder}
+          placeholder={field.placeholder || 'Choose one'}
           required={field.required}
           disabled={disabled}
           error={errors[field.id]}
@@ -155,7 +157,10 @@ export function TaskForm({ fields, variables, onSubmit, loading, submit, onCance
 
   return (
     <form onSubmit={handleSubmit}>
-      <Grid gap="md">
+      {/* The grid answers to its own width, not the window's: beside the
+          diagram or in a narrow dialog the questions stack in one column, and
+          two fields share a row only where both have room to breathe. */}
+      <Grid type="container" breakpoints={FORM_BREAKPOINTS} gap="lg">
         {visibleFields.map((field) => {
           const disabled = isDisabled(field);
           const span = field.gridSpan || 1;
@@ -184,7 +189,7 @@ export function TaskForm({ fields, variables, onSubmit, loading, submit, onCance
           }
 
           return (
-            <Grid.Col key={field.id} span={span === 1 ? 6 : 12}>
+            <Grid.Col key={field.id} span={span === 1 ? { base: 12, sm: 6 } : 12}>
               {renderFieldControl(field, disabled)}
             </Grid.Col>
           );

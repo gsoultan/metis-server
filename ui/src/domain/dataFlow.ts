@@ -47,10 +47,26 @@ export interface DecisionOutputShape {
   values: string[];
 }
 
+/**
+ * One condition column of a decision table that reads a value by name, and the
+ * plain values its rules test that name for: `department`, checked for
+ * "finance" and "operations". What a form field filling it can offer.
+ */
+export interface DecisionInputChoice {
+  name: string;
+  /** The column's heading in the table, such as "Department". */
+  label: string;
+  values: string[];
+}
+
 /** What a decision table takes and answers with, as far as the diagram needs. */
 export interface DecisionShape {
+  /** The table's name, as its list of decisions shows it. */
+  name?: string;
   inputs: string[];
   outputs: DecisionOutputShape[];
+  /** The inputs read by name, with the values the rules look for. */
+  choices?: DecisionInputChoice[];
 }
 
 /**

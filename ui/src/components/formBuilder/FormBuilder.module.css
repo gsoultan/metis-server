@@ -1,0 +1,132 @@
+/*
+ * The form builder in a step's settings. Every colour is a theme variable or a
+ * light-dark() pair, so nothing light is left behind in dark mode or the
+ * other way round.
+ */
+
+.card {
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: var(--mantine-radius-md);
+  background-color: var(--mantine-color-body);
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.card:hover {
+  border-color: light-dark(var(--mantine-color-gray-4), var(--mantine-color-dark-3));
+}
+
+.card[data-open] {
+  border-color: light-dark(var(--mantine-color-indigo-3), var(--mantine-color-indigo-8));
+  box-shadow: 0 8px 24px -16px rgba(15, 23, 42, 0.35);
+}
+
+.card[data-dragging] {
+  opacity: 0.5;
+}
+
+.summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 8px 10px 6px;
+}
+
+.grip {
+  display: flex;
+  color: var(--mantine-color-dimmed);
+  cursor: grab;
+  padding: 4px 2px;
+}
+
+.toggle {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-radius: var(--mantine-radius-sm);
+}
+
+.toggle:focus-visible {
+  outline: 2px solid var(--mantine-primary-color-filled);
+  outline-offset: 2px;
+}
+
+.chevron {
+  color: var(--mantine-color-dimmed);
+  transition: transform 150ms ease;
+  flex-shrink: 0;
+}
+
+.card[data-open] .chevron {
+  transform: rotate(180deg);
+}
+
+.body {
+  border-top: 1px solid var(--mantine-color-default-border);
+  padding: 18px 16px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.empty {
+  border: 1px dashed var(--mantine-color-default-border);
+  border-radius: var(--mantine-radius-md);
+  background-color: var(--app-surface-subtle);
+  padding: 28px 16px;
+  text-align: center;
+}
+
+.add {
+  border-style: dashed;
+}
+
+/* What the table knows: a soft tint of the brand colour in either theme. */
+.tableHint {
+  border-radius: var(--mantine-radius-md);
+  background-color: light-dark(var(--mantine-color-indigo-0), rgba(92, 124, 250, 0.08));
+  border: 1px solid light-dark(var(--mantine-color-indigo-2), rgba(92, 124, 250, 0.3));
+  padding: 12px 14px;
+}
+
+.tableHintTitle {
+  color: var(--mantine-color-indigo-light-color);
+}
+
+.chip {
+  font-family: var(--mantine-font-family-monospace);
+}
+
+.choices {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.choicesHeading {
+  font-size: var(--mantine-font-size-xs);
+  font-weight: 600;
+  color: var(--mantine-color-dimmed);
+}
+
+.more {
+  border-top: 1px solid var(--mantine-color-default-border);
+  padding-top: 4px;
+}
+
+.preview {
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: var(--mantine-radius-lg);
+  background-color: var(--app-surface-subtle);
+  padding: 16px;
+}
+
+.previewForm {
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: var(--mantine-radius-md);
+  background-color: var(--mantine-color-body);
+  padding: 20px;
+  box-shadow: 0 6px 20px -14px rgba(15, 23, 42, 0.3);
+}
