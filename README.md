@@ -182,7 +182,11 @@ Each release (`v*` tag) publishes deb, rpm, apk and Arch packages for amd64
 and arm64, and plain archives, on the
 [releases page](https://github.com/gsoultan/metis-server/releases), with a
 signed `checksums.txt` (the release notes show the `cosign verify-blob`
-command). Linux only: nothing is built for macOS or Windows.
+command). Releases after v0.2.8 carry a Sigstore bundle, which an
+installation's in-app upgrade can read; an installation on v0.2.8 or older
+cannot read the legacy bundle v0.2.8 and earlier were signed with, so it
+upgrades to a later release, or is upgraded by installing the package.
+Linux only: nothing is built for macOS or Windows.
 
 A package installs all of Metis on the machine: `/usr/bin/metis-server` with
 the engine in its process, a hardened systemd unit (OpenRC on Alpine), a
