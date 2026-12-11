@@ -17,10 +17,10 @@ const DEFAULT_FALLBACK = 'Something went wrong';
  * the person holding this task, or an administrator, can hand it to someone
  * else" — so that a transport can answer it with a 403, a 400 or a 404. The
  * class is the transport's; the words after it are the person's. These are
- * apierr's three, spelled as it spells them, and there is no fourth: nothing
- * on the server writes a "conflict" class.
+ * apierr's four, spelled as it spells them: "conflict" is a save made from a
+ * copy somebody else has since saved past, answered 409.
  */
-const REFUSAL_CLASSES = ['forbidden', 'invalid argument', 'not found'];
+const REFUSAL_CLASSES = ['forbidden', 'invalid argument', 'not found', 'conflict'];
 
 /** A class at the very start, lower case and followed by ": ", as apierr writes it. */
 const LEADING_REFUSAL_CLASS = new RegExp(`^(?:${REFUSAL_CLASSES.join('|')}): `);

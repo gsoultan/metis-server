@@ -44,6 +44,7 @@ import {
   type DesignerDraft,
 } from '../domain/designerDraft';
 import { useConnectors } from './useConnectors';
+import { useServerDraft } from './useServerDraft';
 import { useParticipantGroups, useParticipants } from './useParticipants';
 import { useDesignerHistory } from './useDesignerHistory';
 import { useDesignerCollaboration } from './useDesignerCollaboration';
@@ -126,6 +127,10 @@ type UseProcessDesignerParams = {
   initialKey?: string;
   /** A template id, which seeds the canvas. See domain/processTemplates.ts. */
   initialTemplate?: string;
+  /** The key of a draft to open, for a process never deployed. */
+  openDraftKey?: string;
+  /** Told the key the draft now lives under, so the address can name it. */
+  onDraftSavedUnder?: (key: string) => void;
 };
 
 /*
@@ -146,7 +151,15 @@ type FullDefinition = {
   flows?: ApiFlow[];
 };
 
-export function useProcessDesigner({ definitionId, instanceId, initialName, initialKey, initialTemplate }: UseProcessDesignerParams) {
+export function useProcessDesigner({
+  definitionId,
+  instanceId,
+  initialName,
+  initialKey,
+  initialTemplate,
+  openDraftKey,
+  onDraftSavedUnder,
+}: UseProcessDesignerParams) {
   /*
    * A template seeds the canvas once, as initial state rather than in an
    * effect. Seeding in an effect would fight the draft-restore path below,
@@ -172,7 +185,7 @@ export function useProcessDesigner({ definitionId, instanceId, initialName, init
   const [selectedNode, setSelectedNode] = useState<Node<BPMNNodeData> | null>(null);
   const [selectedEdge, setSelectedEdge] = useState<Edge<BPMNEdgeData> | null>(null);
   const [processName, setProcessName] = useState(initialName || 'New Process');
-  const [processKey, setProcessKey] = useState(initialKey || 'new_process');
+  const [processKey, setProcessKey] = useState(initialKey || openDraftKey || 'new_process');
   // The palette is open from the start: it is how a step gets onto the canvas,
   // and a newcomer should not have to find it first.
   const [componentsOpened, { open: openComponents, close: closeComponents, toggle: toggleComponents }] = useDisclosure(false);
@@ -180,7 +193,9 @@ export function useProcessDesigner({ definitionId, instanceId, initialName, init
   const [checklistOpened, { open: openChecklist, close: closeChecklist }] = useDisclosure(false);
   const [clearCanvasOpened, { open: openClearCanvas, close: closeClearCanvas }] = useDisclosure(false);
   const [rolloutOpened, { open: openRollout, close: closeRollout }] = useDisclosure(false);
-  const [lastSaved, setLastSaved] = useState<Date | null>(null);
+  // The canvas's fingerprint as last deployed from this tab, which replaces
+  // the loaded version's once a deploy has made the canvas the live version.
+  const [deployedHere, setDeployedHere] = useState<string | null>(null);
   // A draft found in storage that is newer than what the server returned. Held
   // until the person says whether to restore it; nothing is applied behind
   // their back, because the draft may be a colleague's abandoned experiment.
@@ -234,6 +249,10 @@ export function useProcessDesigner({ definitionId, instanceId, initialName, init
 
   const versions = useMemo(() => versionData?.versions ?? [], [versionData]);
 
+  // Set once the server draft is wired up below: a deploy that succeeds
+  // discards the draft it published.
+  const afterDeploy = useRef<() => void>(() => {});
+
   /**
    * Deploys, either live or staged.
    *
@@ -256,13 +275,15 @@ export function useProcessDesigner({ definitionId, instanceId, initialName, init
         closeChecklist();
         closeRollout();
         // The draft has been published, so keeping it would offer the same work
-        // back on the next open as though it were unsaved.
+        // back on the next open as though it were unsaved — here, and in the
+        // process list as "draft changes".
         try {
           localStorage.removeItem(draftKey(definitionId));
         } catch {
           // Storage being unavailable does not make the deploy less successful.
         }
         setOfferedDraft(null);
+        afterDeploy.current();
         const version = result?.version ? `v${result.version}` : 'This version';
         notifications.show({
           title: stage ? 'Staged' : 'Deployed',
@@ -846,22 +867,25 @@ export function useProcessDesigner({ definitionId, instanceId, initialName, init
   // alternative React recommends is a `key` on the component, which would
   // require changing the route boundary. Tracked with the designer refactor
   // (.junie/execution-plan.md §5.4).
+  // Seeded once per definition: a later run of this effect (the canvas's
+  // instance arriving, a refetch) must not put the deployed version back over
+  // a draft opened on top of it.
+  const seededFrom = useRef<unknown>(null);
   useEffect(() => {
     if (!loadedData?.definition) {
       return;
     }
 
     const definition = loadedData.definition as unknown as FullDefinition;
-    /* eslint-disable react-hooks/set-state-in-effect */
-    setProcessName(definition.name);
-    setProcessKey(definition.key);
-
-    const mappedNodes = mapLoadedNodes(definition.nodes || []);
-    const mappedEdges = mapLoadedEdges(definition.flows || []);
-
-    setNodes(mappedNodes);
-    setEdges(mappedEdges);
-    /* eslint-enable react-hooks/set-state-in-effect */
+    if (seededFrom.current !== loadedData.definition) {
+      seededFrom.current = loadedData.definition;
+      /* eslint-disable react-hooks/set-state-in-effect */
+      setProcessName(definition.name);
+      setProcessKey(definition.key);
+      setNodes(mapLoadedNodes(definition.nodes || []));
+      setEdges(mapLoadedEdges(definition.flows || []));
+      /* eslint-enable react-hooks/set-state-in-effect */
+    }
 
     if (!reactFlowInstance) {
       return;
@@ -872,18 +896,78 @@ export function useProcessDesigner({ definitionId, instanceId, initialName, init
     }, 100);
   }, [loadedData, reactFlowInstance]);
 
-  // Offer back anything this browser autosaved after the version that was
-  // deployed. Runs once per definition; the answer is the person's to give.
+  // The canvas as a fingerprint, and what is deployed as one: what decides
+  // whether there is anything to save.
+  const print = useMemo(
+    () => layoutFingerprint(buildDefinitionPayload(processName, processKey, nodes, edges)),
+    [edges, nodes, processKey, processName],
+  );
+  const baselinePrint = deployedHere ?? deployed?.layout ?? null;
+
+  /*
+   * A copy in this browser, for when the server does not take a save: offline,
+   * or the server down. It is offered back on the next open if it is newer
+   * than both what is deployed and the draft on the server.
+   */
+  const keepInBrowser = useCallback(() => {
+    if (instanceId || !isWorthSaving(nodes)) return false;
+    const draft = buildDraft({ definitionId, processName, processKey, nodes, edges });
+    try {
+      localStorage.setItem(draftKey(definitionId), JSON.stringify(draft));
+      return true;
+    } catch {
+      // A full or unavailable storage must not break editing.
+      return false;
+    }
+  }, [definitionId, edges, instanceId, nodes, processKey, processName]);
+
+  const applyServerDraft = useCallback(
+    (canvas: { nodes: unknown[]; edges: unknown[] }, name: string, key: string) => {
+      setNodes(restoredNodes(canvas.nodes as typeof nodes));
+      setEdges(canvas.edges as typeof edges);
+      if (name) setProcessName(name);
+      if (key) setProcessKey(key);
+    },
+    [],
+  );
+
+  const loadedKey = (loadedData?.definition as unknown as FullDefinition | undefined)?.key ?? null;
+  const server = useServerDraft({
+    projectId: currentProjectId,
+    // A run is never edited; a deployed process waits for its version so the
+    // draft opens over it rather than under it.
+    enabled: !instanceId && (!definitionId || loadedKey !== null),
+    openKey: definitionId ? loadedKey : (openDraftKey ?? null),
+    processName,
+    processKey,
+    nodes,
+    edges,
+    print,
+    baselinePrint,
+    apply: applyServerDraft,
+    keepInBrowser,
+    onSavedUnder: (key) => {
+      // On the server now, so the copy in this browser is not needed.
+      forgetDraft(draftKey(definitionId));
+      onDraftSavedUnder?.(key);
+    },
+  });
+
+  const { deployed: serverDeployed } = server;
+  useEffect(() => {
+    afterDeploy.current = () => {
+      setDeployedHere(print);
+      void serverDeployed();
+    };
+  }, [print, serverDeployed]);
+
+  // Offer back a copy this browser kept that is newer than what is deployed
+  // and than the draft on the server. Runs once per definition, after the
+  // server's draft has been read; the answer is the person's to give.
   const draftChecked = useRef<string | null>(null);
   useEffect(() => {
     const key = draftKey(definitionId);
-    if (draftChecked.current === key || instanceId) {
-      // A run is not edited, so there is nothing of its to offer back.
-      return;
-    }
-    // For a saved process, wait until the server's copy has arrived so the two
-    // timestamps can be compared; a new process has nothing to wait for.
-    if (definitionId && !loadedData?.definition) {
+    if (draftChecked.current === key || instanceId || !server.ready) {
       return;
     }
     draftChecked.current = key;
@@ -901,63 +985,20 @@ export function useProcessDesigner({ definitionId, instanceId, initialName, init
       return;
     }
     const deployedAt = (loadedData?.definition as unknown as { created_at?: string } | undefined)?.created_at;
-    if (shouldOfferDraft(draft, deployedAt)) {
+    const draftSavedAt = server.openedDraft?.updated_at;
+    const newest = [deployedAt, draftSavedAt]
+      .filter((at): at is string => typeof at === 'string')
+      .sort((a, b) => Date.parse(b) - Date.parse(a))[0];
+    if (shouldOfferDraft(draft, newest)) {
       /* eslint-disable-next-line react-hooks/set-state-in-effect */
       setOfferedDraft(draft);
     }
-  }, [definitionId, instanceId, loadedData, matchesDeployed]);
+  }, [definitionId, instanceId, loadedData, matchesDeployed, server.ready, server.openedDraft]);
 
-  // Autosave the working copy to this browser on a 3-second debounce.
-  //
-  // This is a crash net, not a save: the draft lives in localStorage and only
-  // this browser can see it. It is offered back on open (see below) — for a
-  // long time it was written and never read, so the header claimed "last saved"
-  // while a closed tab threw the work away.
-  const saveDraft = useCallback(() => {
-    if (instanceId || !isWorthSaving(nodes)) {
-      // A run shows the process; it is never a draft of it.
-      return false;
-    }
-    if (matchesDeployed(processName, processKey, nodes, edges)) {
-      // Nothing to keep: the canvas is what is deployed. Any earlier draft is
-      // forgotten too, because undoing back to the deployed version means the
-      // person no longer has unsaved work.
-      forgetDraft(draftKey(definitionId));
-      setLastSaved(null);
-      return false;
-    }
-    const draft = buildDraft({ definitionId, processName, processKey, nodes, edges });
-    try {
-      localStorage.setItem(draftKey(definitionId), JSON.stringify(draft));
-    } catch {
-      // A full or unavailable storage must not break editing; the draft is a
-      // convenience, and deploying is what actually saves.
-      return false;
-    }
-    setLastSaved(new Date());
-    return true;
-  }, [definitionId, edges, instanceId, matchesDeployed, nodes, processKey, processName]);
+  /** Ctrl/Cmd-S saves the draft now; it does not publish it. */
+  const onSaveDraft = server.saveNow;
 
-  useEffect(() => {
-    if (instanceId || !isWorthSaving(nodes)) {
-      return;
-    }
-    const timer = setTimeout(saveDraft, 3000);
-    return () => clearTimeout(timer);
-  }, [instanceId, nodes, edges, processName, processKey, saveDraft]);
-
-  /** Ctrl/Cmd-S keeps the work; it does not publish it. */
-  const onSaveDraft = useCallback(() => {
-    if (saveDraft()) {
-      notifications.show({
-        title: 'Draft kept in this browser',
-        message: 'Your changes are safe if this tab closes. Deploy when you want the process to run.',
-        color: 'blue',
-      });
-    }
-  }, [saveDraft]);
-
-  /** Applies the draft the person chose to restore. */
+  /** Applies the copy the person chose to restore; it is then saved as the draft. */
   const restoreDraft = useCallback(() => {
     if (!offeredDraft) return;
     setNodes(restoredNodes(offeredDraft.nodes as typeof nodes));
@@ -967,7 +1008,7 @@ export function useProcessDesigner({ definitionId, instanceId, initialName, init
     setOfferedDraft(null);
   }, [offeredDraft, setEdges, setNodes]);
 
-  /** Throws the draft away and keeps what the server returned. */
+  /** Throws the browser's copy away and keeps what the server returned. */
   const discardDraft = useCallback(() => {
     try {
       localStorage.removeItem(draftKey(definitionId));
@@ -1004,7 +1045,9 @@ export function useProcessDesigner({ definitionId, instanceId, initialName, init
     clearCanvasOpened,
     closeClearCanvas,
     confirmClearCanvas,
-    lastSaved,
+    saveState: server.state,
+    hasServerDraft: server.hasDraft,
+    discardServerDraft: server.discardDraft,
     history,
     historyIndex,
     issues,

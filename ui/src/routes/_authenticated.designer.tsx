@@ -6,6 +6,8 @@ const designerSearchSchema = z.object({
   instanceId: z.string().optional(),
   name: z.string().optional(),
   key: z.string().optional(),
+  /** The key of a process never deployed, whose saved draft to open. */
+  draft: z.string().optional(),
   /** A starting diagram from domain/processTemplates.ts. */
   template: z.string().optional(),
   /*

@@ -11,19 +11,29 @@ import {
   ThemeIcon,
   Tooltip,
 } from '@mantine/core';
-import { ArrowLeft, Download, FileUp, MoreHorizontal, Network, Rocket } from 'lucide-react';
+import { ArrowLeft, Check, Download, FileUp, MoreHorizontal, Network, Rocket, Save } from 'lucide-react';
 
 import type { ValidationIssue } from '../../domain/processValidation';
 import { IssuesButton } from './IssuesButton';
 import classes from './DesignerHeader.module.css';
 
-import { headerStatus } from '../../domain/designerDraft';
+import { canSaveNow, saveStatus, type SaveState } from '../../domain/draftSaving';
+
+// The keys that save, written the way this computer labels them: the shortcut
+// is registered as mod+S, which is Command on a Mac and Control elsewhere.
+const SAVE_SHORTCUT =
+  typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)
+    ? '⌘S'
+    : 'Ctrl+S';
 
 interface DesignerHeaderProps {
   processName: string;
   onNameChange: (name: string) => void;
   processKey: string;
-  lastSaved: Date | null;
+  /** Where the canvas stands with the server: saved, saving, not saved. */
+  saveState: SaveState;
+  /** Saves the draft now rather than when the canvas sits still. */
+  onSaveDraft: () => void;
   /** The version this canvas was opened from, or null for a process never deployed. */
   deployedVersion: number | null;
   simulating: boolean;
@@ -55,11 +65,14 @@ interface DesignerHeaderProps {
  * and Export, which are done once in a while, moved into a menu so the bar
  * leads with the things done every time: switch mode, check, deploy.
  */
+const STATUS_COLOR = { quiet: 'dimmed', warning: 'orange.7', error: 'red.7' } as const;
+
 export function DesignerHeader({
   processName,
   onNameChange,
   processKey,
-  lastSaved,
+  saveState,
+  onSaveDraft,
   deployedVersion,
   simulating,
   onModeChange,
@@ -77,6 +90,8 @@ export function DesignerHeader({
   deployBlockedBy,
   floating = false,
 }: DesignerHeaderProps) {
+  const status = saveStatus(saveState, deployedVersion);
+  const saved = saveState.kind === 'saved';
   return (
     <Group
       justify="space-between"
@@ -118,13 +133,20 @@ export function DesignerHeader({
               </Badge>
             </Tooltip>
             {/*
-              "Last saved" used to sit next to an "Autosaving…" badge that
-              could never paint, and both described a localStorage write the
-              app then never read. It says plainly where the draft is and that
-              deploying is what publishes it.
+              Said only of what the server holds. It used to read "no unsaved
+              changes" whenever the canvas matched the deployed version, while
+              the work itself was only in this browser's storage and nowhere
+              anybody else, or the process list, could see it.
             */}
-            <Text size="xs" c="dimmed" truncate>
-              {headerStatus(lastSaved, deployedVersion)}
+            <Text
+              size="xs"
+              c={STATUS_COLOR[status.tone]}
+              truncate
+              role="status"
+              aria-live="polite"
+              title={status.text}
+            >
+              {status.text}
             </Text>
           </Group>
         </Box>
@@ -192,6 +214,34 @@ export function DesignerHeader({
           not succeed. It is disabled until the process has something to deploy
           and no blocking errors, and says why.
         */}
+        {/*
+          Saving keeps the work as a draft, which only the designer and the
+          process list see. Deploying is the separate step that makes it the
+          version new runs start on. The draft also saves itself a moment
+          after the canvas stops changing; this is for not waiting.
+        */}
+        {!simulating && (
+          <Tooltip
+            label={
+              saveState.kind === 'conflict'
+                ? 'Reload to see the other changes first'
+                : `Save your work as a draft now (${SAVE_SHORTCUT}). It also saves by itself as you edit. Nothing runs until you deploy.`
+            }
+          >
+            <Button
+              variant="default"
+              size="xs"
+              leftSection={saved ? <Check size={14} /> : <Save size={14} />}
+              onClick={onSaveDraft}
+              loading={saveState.kind === 'saving'}
+              disabled={!canSaveNow(saveState)}
+              data-disabled={!canSaveNow(saveState) ? true : undefined}
+            >
+              {saved ? 'Saved' : 'Save'}
+            </Button>
+          </Tooltip>
+        )}
+
         <Tooltip label={deployBlockedBy ?? 'Deploy this version so new instances can start on it'}>
           <Button
             variant="filled"
