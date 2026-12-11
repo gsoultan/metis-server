@@ -173,6 +173,31 @@ export const useSetParticipantPassword = () => {
 };
 
 /**
+ * Sets the teams a person is in. Refreshes the directory and its teams, since
+ * saving can create a team.
+ */
+export const useSetParticipantTeams = () => {
+  const queryClient = useQueryClient();
+  const currentProjectId = useAppStore((state) => state.currentProjectId);
+  return useMutation<{ groups: string[]; created: number }, Error, { id: string; teams: string[] }>({
+    mutationFn: async ({ id, teams }) => {
+      if (!currentProjectId) throw new Error('No project selected');
+      return processService.setParticipantTeams(currentProjectId, id, teams);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['participants', currentProjectId] });
+    },
+    onError: (error: unknown) => {
+      notifications.show({
+        title: 'The teams were not changed',
+        message: errorMessage(error, 'They are still in the teams they were in.'),
+        color: 'red',
+      });
+    },
+  });
+};
+
+/**
  * What the project's People lack before Users stop doing tasks. Read only when
  * asked for: it reads every open task and live model of the project.
  */

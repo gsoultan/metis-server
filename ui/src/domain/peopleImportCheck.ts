@@ -20,9 +20,33 @@ export const IMPORT_FIELD_LABELS: Record<ImportField, { label: string; hint: str
   username: { label: 'Username', hint: 'What processes assign work to and people sign in with.', required: true },
   display_name: { label: 'Display name', hint: 'The name shown in task lists.' },
   email: { label: 'Email', hint: 'Where task notifications go.' },
-  groups: { label: 'Teams', hint: 'Comma-separated team names. Missing teams are created.' },
+  groups: {
+    label: 'Teams',
+    hint: 'One or more teams. Separate several with a semicolon, like finance;approvers. Missing teams are created.',
+  },
   active: { label: 'Active', hint: 'true or false. Inactive people receive no new work.' },
 };
+
+/**
+ * Whether a teams value reads as several teams split by commas.
+ *
+ * The engine splits a teams cell on semicolons only, because a comma inside a
+ * CSV cell needs quoting that spreadsheets apply unevenly. So "finance, sales"
+ * is one team with a comma in its name, which is never what was meant.
+ */
+export function teamsLookCommaSeparated(value: string | undefined): boolean {
+  if (!value || value.includes(';')) return false;
+  return value.split(',').filter((part) => part.trim() !== '').length > 1;
+}
+
+/** A comma-separated teams value written the way the engine reads several teams. */
+export function teamsWithSemicolons(value: string): string {
+  return value
+    .split(',')
+    .map((part) => part.trim())
+    .filter((part) => part !== '')
+    .join(';');
+}
 
 /** Which source field feeds each Metis field. A field left out is not imported. */
 export type FieldMapping = Partial<Record<ImportField, string>>;
