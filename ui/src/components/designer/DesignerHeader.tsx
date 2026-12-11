@@ -19,6 +19,13 @@ import classes from './DesignerHeader.module.css';
 
 import { canSaveNow, saveStatus, type SaveState } from '../../domain/draftSaving';
 
+// The keys that save, written the way this computer labels them: the shortcut
+// is registered as mod+S, which is Command on a Mac and Control elsewhere.
+const SAVE_SHORTCUT =
+  typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)
+    ? '⌘S'
+    : 'Ctrl+S';
+
 interface DesignerHeaderProps {
   processName: string;
   onNameChange: (name: string) => void;
@@ -218,7 +225,7 @@ export function DesignerHeader({
             label={
               saveState.kind === 'conflict'
                 ? 'Reload to see the other changes first'
-                : 'Save your work as a draft (Ctrl S). Nothing runs until you deploy.'
+                : `Save your work as a draft now (${SAVE_SHORTCUT}). It also saves by itself as you edit. Nothing runs until you deploy.`
             }
           >
             <Button

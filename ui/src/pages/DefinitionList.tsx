@@ -213,8 +213,8 @@ export function DefinitionList({ onEditModel, hideHeader, onAddExamples }: {
               ) : (
                 latestDefinitions.map((def) => (
                   <Table.Tr key={def.id}>
-                    <Table.Td>
-                      <Group gap="sm">
+                    <Table.Td style={NAME_CELL}>
+                      <Group gap="sm" wrap="nowrap">
                         <ThemeIcon color="indigo" variant="light" radius="md">
                           <Network size={16} />
                         </ThemeIcon>
@@ -222,13 +222,13 @@ export function DefinitionList({ onEditModel, hideHeader, onAddExamples }: {
                             else: the only way in was an unlabelled branch icon
                             among three others. */}
                         <Stack gap={0} style={{ minWidth: 0 }}>
-                          <RowNameLink name={def.name} onOpen={() => onEditModel?.(def.id)} />
+                          <RowNameLink wrap name={def.name} onOpen={() => onEditModel?.(def.id)} />
                           {def.documentation && <Text size="xs" c="dimmed" lineClamp={1}>{def.documentation}</Text>}
                         </Stack>
                       </Group>
                     </Table.Td>
                     <Table.Td>
-                      <Text size="xs" ff="monospace" c="dimmed">{def.key}</Text>
+                      <Text size="xs" ff="monospace" c="dimmed" style={{ overflowWrap: 'anywhere' }}>{def.key}</Text>
                     </Table.Td>
                     <Table.Td>
                       {/*
@@ -268,9 +268,9 @@ export function DefinitionList({ onEditModel, hideHeader, onAddExamples }: {
                       </Group>
                     </Table.Td>
                     <Table.Td>
-                      <Text size="xs" c="dimmed">{dayjs(def.createdAt).fromNow()}</Text>
+                      <Text size="xs" c="dimmed" style={{ whiteSpace: 'nowrap' }}>{dayjs(def.createdAt).fromNow()}</Text>
                     </Table.Td>
-                    <Table.Td>
+                    <Table.Td style={ACTIONS_CELL}>
                       {/*
                         Four icon buttons in four colours, three of them
                         unlabelled, used to sit here; which one edited the
@@ -491,30 +491,40 @@ function DraftBadge({ draft, changes = false }: { draft: DraftSummary; changes?:
   );
 }
 
+/*
+ * A long process name used to set the width of the whole table: the name
+ * column grew to fit it, the table outgrew its card, and the Run button was
+ * cut off at the right edge. A long name now takes two lines beside its
+ * icon, a long reference breaks where it must, and the actions column is
+ * exactly as wide as its buttons and never wraps.
+ */
+const NAME_CELL = { minWidth: 200 } as const;
+const ACTIONS_CELL = { width: 1, whiteSpace: 'nowrap' } as const;
+
 /** A process being designed and never deployed: it opens, and cannot run yet. */
 function DraftRow({ draft, onOpen, onDiscard }: { draft: DraftSummary; onOpen: () => void; onDiscard: () => void }) {
   return (
     <Table.Tr>
-      <Table.Td>
+      <Table.Td style={NAME_CELL}>
         <Group gap="sm" wrap="nowrap">
           <ThemeIcon color="yellow" variant="light" radius="md">
             <Network size={16} />
           </ThemeIcon>
           <Stack gap={0} style={{ minWidth: 0 }}>
-            <RowNameLink name={draft.name} onOpen={onOpen} />
+            <RowNameLink wrap name={draft.name} onOpen={onOpen} />
           </Stack>
         </Group>
       </Table.Td>
       <Table.Td>
-        <Text size="xs" ff="monospace" c="dimmed">{draft.process_key}</Text>
+        <Text size="xs" ff="monospace" c="dimmed" style={{ overflowWrap: 'anywhere' }}>{draft.process_key}</Text>
       </Table.Td>
       <Table.Td>
         <DraftBadge draft={draft} />
       </Table.Td>
       <Table.Td>
-        <Text size="xs" c="dimmed">Not deployed</Text>
+        <Text size="xs" c="dimmed" style={{ whiteSpace: 'nowrap' }}>Not deployed</Text>
       </Table.Td>
-      <Table.Td>
+      <Table.Td style={ACTIONS_CELL}>
         <Group gap="xs" justify="flex-end" wrap="nowrap">
           <Button size="xs" variant="default" leftSection={<Pencil size={14} />} aria-label={`Edit ${draft.name}`} onClick={onOpen}>
             Open
