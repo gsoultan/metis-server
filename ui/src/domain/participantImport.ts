@@ -124,6 +124,8 @@ export interface Participant {
   external_id?: string;
   /** The teams this person is in, which is what a task's candidate groups name. */
   groups?: string[];
+  /** Their value for each of the project's person fields, by the field's key. */
+  fields?: Record<string, string>;
 }
 
 /**

@@ -8,8 +8,8 @@ import {
   teamsLookCommaSeparated,
   teamsWithSemicolons,
   type FieldMapping,
-  type ImportField,
 } from '../../domain/peopleImportCheck';
+import { importTargetOf, PERSON_FIELD_KIND_LABELS, type PersonField } from '../../domain/personFields';
 import classes from './PeopleImport.module.css';
 
 interface MatchStepProps {
@@ -19,6 +19,16 @@ interface MatchStepProps {
   sample: Record<string, string> | undefined;
   mapping: FieldMapping;
   onChange: (mapping: FieldMapping) => void;
+  /** The facts the project keeps about people, each a field a source can feed. */
+  personFields?: readonly PersonField[];
+}
+
+/** One Metis field a source field can feed. */
+interface Target {
+  target: keyof FieldMapping;
+  label: string;
+  hint: string;
+  required?: boolean;
 }
 
 /**
@@ -28,10 +38,21 @@ interface MatchStepProps {
  * field holds in the first row, so a wrong guess shows as a wrong value before
  * anything is checked. A source field feeds one Metis field at most.
  */
-export function MatchStep({ fields, sample, mapping, onChange }: MatchStepProps) {
+export function MatchStep({ fields, sample, mapping, onChange, personFields = [] }: MatchStepProps) {
   const teamsSample = mapping.groups ? sample?.[mapping.groups] : undefined;
-  const usedElsewhere = (target: ImportField) =>
-    new Set(IMPORT_FIELDS.filter((other) => other !== target).map((other) => mapping[other]).filter(Boolean));
+  const targets: Target[] = [
+    ...IMPORT_FIELDS.map((target) => ({ target, ...IMPORT_FIELD_LABELS[target] })),
+    ...personFields.map((field) => ({
+      target: importTargetOf(field.key),
+      label: field.label,
+      hint:
+        field.kind === 'choice'
+          ? `One of: ${(field.options ?? []).join(', ')}.`
+          : PERSON_FIELD_KIND_LABELS[field.kind]?.hint ?? '',
+    })),
+  ];
+  const usedElsewhere = (target: keyof FieldMapping) =>
+    new Set(targets.filter((other) => other.target !== target).map((other) => mapping[other.target]).filter(Boolean));
 
   return (
     <Stack gap="md">
@@ -46,8 +67,8 @@ export function MatchStep({ fields, sample, mapping, onChange }: MatchStepProps)
           <Text size="xs" fw={700} c="dimmed" tt="uppercase" role="columnheader">Your field</Text>
           <Text size="xs" fw={700} c="dimmed" tt="uppercase" role="columnheader">First row</Text>
         </div>
-        {IMPORT_FIELDS.map((target) => {
-          const meta = IMPORT_FIELD_LABELS[target];
+        {targets.map((meta) => {
+          const { target } = meta;
           const taken = usedElsewhere(target);
           const source = mapping[target] ?? null;
           return (

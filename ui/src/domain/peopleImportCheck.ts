@@ -48,8 +48,25 @@ export function teamsWithSemicolons(value: string): string {
     .join(';');
 }
 
-/** Which source field feeds each Metis field. A field left out is not imported. */
-export type FieldMapping = Partial<Record<ImportField, string>>;
+/**
+ * Which source field feeds each Metis field. A field left out is not imported.
+ *
+ * A person field the project defines, a department say, is a target too,
+ * under `field.` and its key.
+ */
+export type FieldMapping = Partial<Record<ImportField, string>> & { [target: `field.${string}`]: string | undefined };
+
+/** The person-field targets a mapping names, with the source field each reads. */
+export function personFieldTargets(mapping: FieldMapping): [`field.${string}`, string][] {
+  return Object.entries(mapping)
+    .filter((entry): entry is [`field.${string}`, string] => entry[0].startsWith('field.') && !!entry[1]?.trim())
+    .map(([target, source]) => [target, source.trim()]);
+}
+
+/** A name as it is compared when guessing: lowercase, letters and digits only. */
+function comparable(name: string): string {
+  return name.toLowerCase().replace(/[^a-z0-9]/g, '');
+}
 
 /**
  * Names a source commonly uses for each field, most likely first.
@@ -72,10 +89,24 @@ const FIELD_GUESSES: Record<ImportField, string[]> = {
  * One source field feeds at most one Metis field, so `id` guessed as the
  * external ID is not also offered as the username.
  */
-export function guessMapping(fields: readonly string[]): FieldMapping {
+export function guessMapping(
+  fields: readonly string[],
+  personFields: readonly { key: string; label: string }[] = [],
+): FieldMapping {
   const available = new Map(fields.map((field) => [field.toLowerCase(), field]));
   const taken = new Set<string>();
   const mapping: FieldMapping = {};
+  // A person field is guessed first, from a source field with its key or its
+  // name, so a project that keeps a department reads "Department" into it
+  // rather than taking it for the teams.
+  for (const field of personFields) {
+    const wanted = new Set([comparable(field.key), comparable(field.label), comparable(`field.${field.key}`)]);
+    const hit = fields.find((name) => wanted.has(comparable(name)) && !taken.has(name.toLowerCase()));
+    if (hit) {
+      mapping[`field.${field.key}`] = hit;
+      taken.add(hit.toLowerCase());
+    }
+  }
   for (const target of IMPORT_FIELDS) {
     const hit = FIELD_GUESSES[target].find((name) => available.has(name) && !taken.has(name));
     if (hit) {
@@ -99,6 +130,9 @@ export function mappingForRequest(mapping: FieldMapping): Record<string, string>
     const source = mapping[target]?.trim();
     if (source && source.toLowerCase() !== target) out[target] = source;
   }
+  // A person field is imported only when the mapping names it, whatever the
+  // source calls it, so it is always sent.
+  for (const [target, source] of personFieldTargets(mapping)) out[target] = source;
   return out;
 }
 

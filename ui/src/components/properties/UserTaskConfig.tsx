@@ -50,7 +50,7 @@ export function UserTaskConfig({ data, onUpdate }: NodeConfigProps) {
 
   return (
     <Stack gap="xl">
-      <AssignmentSettings data={data} onUpdate={onUpdate} />
+      <AssignmentSettings data={data} onUpdate={onUpdate} allowMatch />
 
       <PropertySection
         title="What they fill in"
