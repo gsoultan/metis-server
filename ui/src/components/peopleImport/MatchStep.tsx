@@ -1,10 +1,12 @@
 import { Alert, Badge, Group, Select, Stack, Text } from '@mantine/core';
-import { Info } from 'lucide-react';
+import { Info, TriangleAlert } from 'lucide-react';
 
 import {
   IMPORT_FIELDS,
   IMPORT_FIELD_LABELS,
   mappingIsComplete,
+  teamsLookCommaSeparated,
+  teamsWithSemicolons,
   type FieldMapping,
   type ImportField,
 } from '../../domain/peopleImportCheck';
@@ -27,6 +29,7 @@ interface MatchStepProps {
  * anything is checked. A source field feeds one Metis field at most.
  */
 export function MatchStep({ fields, sample, mapping, onChange }: MatchStepProps) {
+  const teamsSample = mapping.groups ? sample?.[mapping.groups] : undefined;
   const usedElsewhere = (target: ImportField) =>
     new Set(IMPORT_FIELDS.filter((other) => other !== target).map((other) => mapping[other]).filter(Boolean));
 
@@ -76,6 +79,15 @@ export function MatchStep({ fields, sample, mapping, onChange }: MatchStepProps)
           );
         })}
       </div>
+
+      {teamsLookCommaSeparated(teamsSample) && (
+        <Alert color="yellow" variant="light" radius="md" icon={<TriangleAlert size={16} />}>
+          <Text size="sm">
+            The first row's teams, “{teamsSample}”, would make one team with a comma in its name. To put somebody in
+            several teams, separate them with a semicolon instead, like “{teamsWithSemicolons(teamsSample ?? '')}”.
+          </Text>
+        </Alert>
+      )}
 
       {!mapping.external_id && mappingIsComplete(mapping) && (
         <Alert color="blue" variant="light" radius="md" icon={<Info size={16} />}>

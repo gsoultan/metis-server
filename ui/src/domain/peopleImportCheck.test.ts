@@ -6,6 +6,8 @@ import {
   mappingIsComplete,
   openTasksOnRenames,
   refusedRowsCsv,
+  teamsLookCommaSeparated,
+  teamsWithSemicolons,
   renamesHoldingTasks,
   usesMetisNames,
   visibleRows,
@@ -78,5 +80,19 @@ describe('a checked import', () => {
     expect(csv.split('\r\n')[0]).toBe('"line","outcome","username","external_id","reason"');
     expect(csv).toContain(`"4","invalid","'=HYPERLINK(""x"")","",`);
     expect(csv).not.toContain('"ada"');
+  });
+});
+
+describe('teams split by commas', () => {
+  test('flags a value the engine would read as one team with a comma in its name', () => {
+    expect(teamsLookCommaSeparated('finance, approvers')).toBe(true);
+    expect(teamsWithSemicolons('finance, approvers,')).toBe('finance;approvers');
+  });
+
+  test('leaves semicolon lists, single teams and empty values alone', () => {
+    expect(teamsLookCommaSeparated('head-finance;mgr-finance-surabaya')).toBe(false);
+    expect(teamsLookCommaSeparated('finance')).toBe(false);
+    expect(teamsLookCommaSeparated('finance,')).toBe(false);
+    expect(teamsLookCommaSeparated(undefined)).toBe(false);
   });
 });
