@@ -3,6 +3,7 @@
  */
 import { describe, expect, it, mock } from 'bun:test';
 import { MantineProvider } from '@mantine/core';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 import type { CollectedPages } from '../../domain/allPages';
@@ -27,17 +28,27 @@ mock.module('../../hooks/useDecisions', () => ({
   ...decisionHooks,
   useDecisions: () => ({ data: { decisions: firstPage, pageInfo: { total: 26, page: 1, pageSize: 25, hasMore: true } } }),
   useDecisionSummaries: () => ({ data: everyKey, isLoading: false, isError: false }),
+  useDecisionVersions: (key: string | null) => ({
+    data: key === 'credit-band' ? [{ id: 'credit-band-2', key, name: 'Credit band', version: 2, live: true }, { id: 'credit-band-1', key, name: 'Credit band', version: 1, live: false }] : [],
+  }),
 }));
 
 const { BusinessRuleTaskConfig } = await import('./BusinessRuleTaskConfig');
 
+/** The step's form, as it first paints for a step naming decisionKey. */
+function render(decisionKey: string): string {
+  return renderToStaticMarkup(
+    <QueryClientProvider client={new QueryClient()}>
+      <MantineProvider>
+        <BusinessRuleTaskConfig data={{ decision_key: decisionKey }} onUpdate={() => {}} />
+      </MantineProvider>
+    </QueryClientProvider>,
+  );
+}
+
 /** What the "Decision table" picker shows for a step naming decisionKey. */
 function pickerShows(decisionKey: string): string {
-  const html = renderToStaticMarkup(
-    <MantineProvider>
-      <BusinessRuleTaskConfig data={{ decision_key: decisionKey }} onUpdate={() => {}} />
-    </MantineProvider>,
-  );
+  const html = render(decisionKey);
   const picker = html.slice(html.indexOf('>Decision table</label>'));
   return picker.match(/<input[^>]*role="combobox"[^>]*value="([^"]*)"/)?.[1] ?? '';
 }
@@ -59,5 +70,35 @@ describe('the decision a step asks', () => {
 
   it('stays shown when it is no longer in the project', () => {
     expect(pickerShows('retired')).toBe('retired');
+  });
+});
+
+/**
+ * The rules of a step's decision are in the decision table, so the step has to
+ * lead to it: to read or change the table it asks, or to finish one it names
+ * that has not been saved yet.
+ */
+describe('the way from a step to its decision table', () => {
+  it('offers to open the decision a step asks', () => {
+    const html = render('credit-band');
+    expect(html).toContain('Open decision');
+    expect(html).not.toContain('is saved yet');
+  });
+
+  it('offers to finish a decision the step names that is not saved yet', () => {
+    const html = render('retired');
+    expect(html).toContain('Finish decision');
+    expect(html).toContain('is saved yet');
+  });
+
+  it('offers nothing to open before a decision is chosen', () => {
+    expect(render('')).not.toContain('Open decision');
+  });
+
+  it('says which version is read in words rather than as version 0', () => {
+    const html = render('credit-band');
+    expect(html).toContain('Which version');
+    expect(html).toContain('Live version (follows changes)');
+    expect(html).not.toContain('Version 0 is the live version');
   });
 });
