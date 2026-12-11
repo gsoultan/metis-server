@@ -15,13 +15,14 @@ import {
   ThemeIcon,
   Tooltip,
 } from '@mantine/core';
-import { KeyRound, Search, Trash2, Upload, UserCheck, UserCircle, UserX, Users } from 'lucide-react';
+import { KeyRound, Search, Trash2, Upload, UserCheck, UserCircle, UserX, Users, UsersRound } from 'lucide-react';
 import { useDebouncedValue } from '@mantine/hooks';
 import { useState } from 'react';
 
 import { PageHeader } from '../components/PageHeader';
 import { NewPasswordInput } from '../components/password/NewPasswordInput';
 import { ParticipantActivation } from '../components/ParticipantActivation';
+import { ParticipantTeams } from '../components/ParticipantTeams';
 import { DeviceCount } from '../components/DeviceCount';
 import { ParticipantDevices } from '../components/ParticipantDevices';
 import { useDeviceCounts } from '../hooks/useParticipantDevices';
@@ -100,6 +101,8 @@ export function ParticipantList() {
   const [removing, setRemoving] = useState<string | null>(null);
   // The person being deactivated or activated.
   const [activating, setActivating] = useState<string | null>(null);
+  // The person whose teams are being changed.
+  const [teamsFor, setTeamsFor] = useState<string | null>(null);
   const [importOpen, setImportOpen] = useState(false);
 
   const listed: Participant[] = data?.participants ?? [];
@@ -120,6 +123,7 @@ export function ParticipantList() {
   const removedPerson = listed.find((person) => person.id === removing) ?? null;
   const passwordPerson = listed.find((person) => person.id === passwordFor) ?? null;
   const activatingPerson = listed.find((person) => person.id === activating) ?? null;
+  const teamsPerson = listed.find((person) => person.id === teamsFor) ?? null;
 
   if (error) {
     return <ErrorState error={error} action="load the people in this project" onRetry={() => refetch()} />;
@@ -272,6 +276,17 @@ export function ParticipantList() {
                               <KeyRound size={16} />
                             </ActionIcon>
                           </Tooltip>
+                          {isDesigner && (
+                            <Tooltip label="Put them in teams or take them out">
+                              <ActionIcon
+                                variant="subtle"
+                                aria-label={`Change the teams of ${person.display_name || person.username}`}
+                                onClick={() => setTeamsFor(person.id)}
+                              >
+                                <UsersRound size={16} />
+                              </ActionIcon>
+                            </Tooltip>
+                          )}
                           {isDesigner && (
                             <Tooltip label={person.active ? 'Stop them signing in and getting work; settle the tasks they hold' : 'Let them sign in and get work again'}>
                               <ActionIcon
@@ -433,6 +448,7 @@ export function ParticipantList() {
       </Modal>
 
       <ParticipantActivation person={activatingPerson} onClose={() => setActivating(null)} />
+      <ParticipantTeams person={teamsPerson} onClose={() => setTeamsFor(null)} />
       <ParticipantDevices person={devicesOf} onClose={() => setDevicesOf(null)} />
 
       <PeopleImportWizard

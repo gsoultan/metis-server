@@ -172,6 +172,19 @@ export const participantService = {
     return { err: raiseIfRefused(response).err };
   },
 
+  /**
+   * Makes a person's teams exactly the ones named. Teams left out are left;
+   * teams the project does not have yet are created.
+   */
+  async setParticipantTeams(projectId: string, id: string, teams: string[], signal?: AbortSignal) {
+    const response = await requestJSON<{ groups?: string[]; created?: number; err?: string }>(
+      `/participants/${encodeURIComponent(id)}/groups?project_id=${encodeURIComponent(projectId)}`,
+      { method: "PUT", body: { groups: teams }, signal },
+    );
+    raiseIfRefused(response);
+    return { groups: response.groups ?? [], created: response.created ?? 0 };
+  },
+
   /** Gives a person a password for the People login, ending their sessions. */
   async setParticipantPassword(projectId: string, id: string, password: string, signal?: AbortSignal) {
     const response = await requestJSON<{ err?: string }>(
