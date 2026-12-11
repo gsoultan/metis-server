@@ -235,9 +235,10 @@ export function DecisionEditor({ definitionId }: { definitionId?: string }) {
   const [hitPolicy, setHitPolicy] = useState('FIRST');
   const [aggregation, setAggregation] = useState('');
   const [requiredDecisions, setRequiredDecisions] = useState('');
-  const [inputs, setInputs] = useState<DecisionInputColumn[]>([
-    { id: uuidv4(), label: 'Amount', expression: 'amount', type: 'number' },
-  ]);
+  // A new table tests nothing until the author says what it tests. It used to
+  // start with an "Amount" condition that no process had asked for, which
+  // read as if the process carried an amount.
+  const [inputs, setInputs] = useState<DecisionInputColumn[]>([]);
   const [outputs, setOutputs] = useState<DecisionOutputColumn[]>([
     { id: uuidv4(), label: 'Result', name: 'result', type: 'string' },
   ]);
@@ -723,6 +724,22 @@ export function DecisionEditor({ definitionId }: { definitionId?: string }) {
                 </Button>
               </Group>
             </Group>
+            {inputs.length === 0 && (
+              <Group justify="space-between" wrap="wrap" gap="sm" px="md" py="sm" className={classes.noConditions}>
+                <Stack gap={2} style={{ flex: '1 1 320px' }}>
+                  <Text size="sm" fw={700}>
+                    No conditions yet
+                  </Text>
+                  <Text size="sm" c="dimmed">
+                    Add a condition for each piece of your process&apos;s data this decision checks, such as a grade or a
+                    department. Until then every line matches.
+                  </Text>
+                </Stack>
+                <Button size="xs" leftSection={<Plus size={14} />} onClick={addInput}>
+                  Add condition
+                </Button>
+              </Group>
+            )}
             <ScrollArea scrollbars="x" type="auto" ref={gridRef}>
               <Table withColumnBorders verticalSpacing={2} stickyHeader>
                 <Table.Thead>
@@ -754,7 +771,7 @@ export function DecisionEditor({ definitionId }: { definitionId?: string }) {
                           setInputs(inputs.map((c, i) => (i === index ? { ...c, expression: next } : c)))
                         }
                         onType={(next) => setInputs(inputs.map((c, i) => (i === index ? { ...c, type: next } : c)))}
-                        onRemove={inputs.length > 1 ? () => removeInput(index) : undefined}
+                        onRemove={() => removeInput(index)}
                       />
                     ))}
 
