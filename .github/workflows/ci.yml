@@ -12,7 +12,7 @@ permissions:
 
 env:
   # The same Go as the engine (gsoultan/metis), for the same advisories.
-  GO_VERSION: '1.27.4'
+  GO_VERSION: '1.27.5'
 
 jobs:
   ui:

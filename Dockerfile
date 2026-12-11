@@ -21,7 +21,7 @@ COPY ui/ ./
 RUN bun run build
 
 # ---- stage 2: the server ------------------------------------------------
-FROM --platform=$BUILDPLATFORM golang:1.27.4-alpine AS build
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine AS build
 
 WORKDIR /src
 COPY . .
