@@ -72,6 +72,7 @@ export function ProcessDesigner({
   const search = useSearch({ from: '/_authenticated/designer' });
   // React Flow's minimap, controls and edges follow the app's theme, not the computer's.
   const colorMode = useComputedColorScheme('light');
+  const navigate = useNavigate();
 
   const designer = useProcessDesigner({
     definitionId,
@@ -79,6 +80,18 @@ export function ProcessDesigner({
     initialName: search.name,
     initialKey: search.key,
     initialTemplate: search.template,
+    openDraftKey: search.draft,
+    // A process never deployed is opened again by its draft, so the address
+    // names it once it has one: a reload, or a link sent to a colleague,
+    // opens the same work.
+    onDraftSavedUnder: (key) => {
+      if (definitionId || search.draft === key) return;
+      void navigate({
+        to: '/designer',
+        search: { draft: key, ...(search.mode ? { mode: search.mode } : {}) },
+        replace: true,
+      });
+    },
   });
 
   const {
@@ -91,7 +104,7 @@ export function ProcessDesigner({
     checklistOpened, closeChecklist,
     rolloutOpened, closeRollout, versions, deploying,
     clearCanvasOpened, closeClearCanvas, confirmClearCanvas,
-    lastSaved,
+    saveState,
     history, historyIndex,
     issues,
     remoteCursors,
@@ -136,7 +149,6 @@ export function ProcessDesigner({
    * draft once it does not. Either way the run happens on the server, on the
    * real engine, and nothing it does is kept. See useSimulationTarget.
    */
-  const navigate = useNavigate();
   const currentProjectId = useAppStore((state) => state.currentProjectId);
   const simulating = search.mode === 'simulate';
 
@@ -514,7 +526,8 @@ export function ProcessDesigner({
               processName={processName}
               onNameChange={handleProcessNameChange}
               processKey={processKey}
-              lastSaved={lastSaved}
+              saveState={saveState}
+              onSaveDraft={designer.onSaveDraft}
               deployedVersion={designer.deployed?.version ?? null}
               simulating={simulating}
               lanes={showLanes}

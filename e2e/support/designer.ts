@@ -18,8 +18,9 @@ export class Designer {
     return this.page.getByRole('complementary', { name: stepName ? `Settings for ${stepName}` : /^Settings for / });
   }
 
+  /** What the header says about saving: "Draft saved at …", "Unsaved changes", … */
   get status(): Locator {
-    return this.page.getByRole('main').getByText(/Not deployed yet|Draft kept in this browser|Live|deployed/i).first();
+    return this.page.getByRole('status').filter({ hasText: /draft|saved|live|deployed|step/i }).first();
   }
 
   get checksButton(): Locator {

@@ -20,7 +20,7 @@ import {
 import { useNavigate } from '@tanstack/react-router';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
-import { Eye, GitBranch, History, MoreHorizontal, Network, Pencil, Play, Plus } from 'lucide-react';
+import { Eye, GitBranch, History, MoreHorizontal, Network, PencilLine, Pencil, Play, Plus, Trash2 } from 'lucide-react';
 import { RowNameLink } from '../components/RowNameLink';
 import { lazy, Suspense, useState } from 'react';
 
@@ -47,6 +47,14 @@ type DefinitionRef = { id: string; key: string; name: string; version: number };
 import { useDefinition, useDefinitions } from '../hooks/useProcess';
 import { StartRunDialog } from '../components/StartRunDialog';
 import { useLiveVersions } from '../hooks/useDefinitions';
+import { useDrafts } from '../hooks/useDrafts';
+import { DRAFTS_QUERY_KEY } from '../hooks/useServerDraft';
+import { draftsForList } from '../domain/draftSaving';
+import { deleteDraft, type DraftSummary } from '../services/domains/definitionDraftService';
+import { errorMessage } from '../services/shared/errors';
+import { useAppStore } from '../store/useAppStore';
+import { useQueryClient } from '@tanstack/react-query';
+import { notifications } from '@mantine/notifications';
 import { useTranslation } from '../i18n/context';
 
 dayjs.extend(relativeTime);
@@ -72,6 +80,26 @@ export function DefinitionList({ onEditModel, hideHeader, onAddExamples }: {
   const [wizardOpened, setWizardOpened] = useState(false);
   // The process waiting for "yes, start it".
   const [pendingRun, setPendingRun] = useState<DefinitionRef | null>(null);
+  // Processes being designed. Only those who may design can read them, so a
+  // refusal here is "no drafts to show", not a failure of the list.
+  const { data: draftData } = useDrafts();
+  const [discarding, setDiscarding] = useState<DraftSummary | null>(null);
+  const [discardBusy, setDiscardBusy] = useState(false);
+  const projectId = useAppStore((state) => state.currentProjectId);
+  const queryClient = useQueryClient();
+  const discardConfirmed = async () => {
+    if (!discarding || !projectId) return;
+    setDiscardBusy(true);
+    try {
+      await deleteDraft(projectId, discarding.process_key, discarding.revision);
+      void queryClient.invalidateQueries({ queryKey: [DRAFTS_QUERY_KEY, projectId] });
+      setDiscarding(null);
+    } catch (failure) {
+      notifications.show({ title: 'The draft was not discarded', message: errorMessage(failure), color: 'red' });
+    } finally {
+      setDiscardBusy(false);
+    }
+  };
 
   const { data: fullDefData, isLoading: isFullLoading } = useDefinition(selectedDef?.id || null);
 
@@ -91,6 +119,12 @@ export function DefinitionList({ onEditModel, hideHeader, onAddExamples }: {
     .map((group) => rowVersions(group, liveVersions))
     .filter((row) => row !== null);
   const latestDefinitions = rows.map((row) => row.live);
+
+  const drafts = draftsForList(draftData ?? [], [
+    ...Object.keys(liveVersions),
+    ...definitions.map((definition) => definition.key),
+  ]);
+  const openDraft = (key: string) => navigate({ to: '/designer', search: { draft: key } });
 
   /** The version waiting behind the live one for this key, if any. */
   const stagedFor = (key: string) =>
@@ -148,7 +182,15 @@ export function DefinitionList({ onEditModel, hideHeader, onAddExamples }: {
           <Table verticalSpacing="md" horizontalSpacing="xl" highlightOnHover>
             <Table.Thead><HeaderRow /></Table.Thead>
             <Table.Tbody>
-              {latestDefinitions.length === 0 ? (
+              {drafts.notDeployed.map((draft) => (
+                <DraftRow
+                  key={draft.id}
+                  draft={draft}
+                  onOpen={() => openDraft(draft.process_key)}
+                  onDiscard={() => setDiscarding(draft)}
+                />
+              ))}
+              {latestDefinitions.length === 0 && drafts.notDeployed.length === 0 ? (
                 <Table.Tr>
                   <Table.Td colSpan={COLUMNS}>
                     <Stack align="center" py={60} gap="sm">
@@ -208,6 +250,9 @@ export function DefinitionList({ onEditModel, hideHeader, onAddExamples }: {
                             v{def.version} live
                           </Badge>
                         </Tooltip>
+                        {drafts.byKey.has(def.key) && (
+                          <DraftBadge draft={drafts.byKey.get(def.key) as DraftSummary} changes />
+                        )}
                         {stagedFor(def.key) !== null && (
                           <Tooltip label={`v${stagedFor(def.key)} is deployed but takes no work yet. Promote it from Version history.`}>
                             <Badge
@@ -324,6 +369,24 @@ export function DefinitionList({ onEditModel, hideHeader, onAddExamples }: {
 
       <StartRunDialog target={pendingRun} onClose={() => setPendingRun(null)} />
 
+      <Modal
+        opened={discarding !== null}
+        onClose={() => setDiscarding(null)}
+        title={<Text fw={700}>Discard the draft of “{discarding?.name}”?</Text>}
+        radius="lg"
+      >
+        <Stack gap="md">
+          <Text size="sm">
+            The draft and everything in it since it was started are deleted. This cannot be undone. Nothing that is
+            deployed changes.
+          </Text>
+          <Group justify="flex-end">
+            <Button variant="default" onClick={() => setDiscarding(null)}>Keep it</Button>
+            <Button color="red" loading={discardBusy} onClick={() => void discardConfirmed()}>Discard draft</Button>
+          </Group>
+        </Stack>
+      </Modal>
+
       {/*
         The history is fetched rather than derived from the list page: which
         version is live, and how many instances each one is still finishing, are
@@ -394,6 +457,87 @@ function HeaderRow() {
       <Table.Th>Version</Table.Th>
       <Table.Th>Deployed</Table.Th>
       <Table.Th ta="right">Actions</Table.Th>
+    </Table.Tr>
+  );
+}
+
+/**
+ * "Draft" on a process never deployed, "Draft changes" beside the live
+ * version of one that is. Either way it says when and by whom, so a person
+ * can tell their own work in progress from a colleague's.
+ */
+function DraftBadge({ draft, changes = false }: { draft: DraftSummary; changes?: boolean }) {
+  const saved = `Saved ${dayjs(draft.updated_at).fromNow()}${draft.saved_by ? ` by ${draft.saved_by}` : ''}.`;
+  return (
+    <Tooltip
+      label={
+        changes
+          ? `${saved} Open the process to carry on; deploy it to make it the live version.`
+          : `${saved} Not deployed yet, so it cannot run. Open it to carry on, then deploy.`
+      }
+      multiline
+      w={260}
+    >
+      <Badge
+        variant="light"
+        color="yellow"
+        size={changes ? 'sm' : 'md'}
+        leftSection={<PencilLine size={12} />}
+        styles={{ label: { textTransform: 'none', overflow: 'visible' } }}
+      >
+        {changes ? 'Draft changes' : 'Draft'}
+      </Badge>
+    </Tooltip>
+  );
+}
+
+/** A process being designed and never deployed: it opens, and cannot run yet. */
+function DraftRow({ draft, onOpen, onDiscard }: { draft: DraftSummary; onOpen: () => void; onDiscard: () => void }) {
+  return (
+    <Table.Tr>
+      <Table.Td>
+        <Group gap="sm" wrap="nowrap">
+          <ThemeIcon color="yellow" variant="light" radius="md">
+            <Network size={16} />
+          </ThemeIcon>
+          <Stack gap={0} style={{ minWidth: 0 }}>
+            <RowNameLink name={draft.name} onOpen={onOpen} />
+          </Stack>
+        </Group>
+      </Table.Td>
+      <Table.Td>
+        <Text size="xs" ff="monospace" c="dimmed">{draft.process_key}</Text>
+      </Table.Td>
+      <Table.Td>
+        <DraftBadge draft={draft} />
+      </Table.Td>
+      <Table.Td>
+        <Text size="xs" c="dimmed">Not deployed</Text>
+      </Table.Td>
+      <Table.Td>
+        <Group gap="xs" justify="flex-end" wrap="nowrap">
+          <Button size="xs" variant="default" leftSection={<Pencil size={14} />} aria-label={`Edit ${draft.name}`} onClick={onOpen}>
+            Open
+          </Button>
+          <Tooltip label="Deploy it first: a draft cannot run">
+            <Button size="xs" variant="light" leftSection={<Play size={14} />} disabled data-disabled>
+              Run
+            </Button>
+          </Tooltip>
+          <Menu position="bottom-end" shadow="md" width={200}>
+            <Menu.Target>
+              <ActionIcon variant="subtle" color="gray" aria-label={`More for ${draft.name}`}>
+                <MoreHorizontal size={16} />
+              </ActionIcon>
+            </Menu.Target>
+            <Menu.Dropdown>
+              <Menu.Item color="red" leftSection={<Trash2 size={14} />} onClick={onDiscard}>
+                Discard draft
+              </Menu.Item>
+            </Menu.Dropdown>
+          </Menu>
+        </Group>
+      </Table.Td>
     </Table.Tr>
   );
 }

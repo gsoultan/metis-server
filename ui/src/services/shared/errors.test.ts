@@ -19,6 +19,9 @@ describe('a refusal shown to a person', () => {
       'say who the task is delegated to',
     );
     expect(errorMessage(new Error('not found: no such task'))).toBe('no such task');
+    expect(errorMessage(new Error('conflict: Ana saved this draft at 14:32 UTC on 11 Dec, after you opened it'))).toBe(
+      'Ana saved this draft at 14:32 UTC on 11 Dec, after you opened it',
+    );
   });
 
   it('leaves a message that merely contains one of the words alone', () => {

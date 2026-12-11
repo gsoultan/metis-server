@@ -1,11 +1,11 @@
 /**
- * The unsaved work the designer keeps in the browser.
+ * The copy of unsaved work the designer keeps in the browser.
  *
- * The canvas autosaves to localStorage every few seconds, but nothing ever read
- * it back: a browser crash, an accidental tab close or a stray navigation threw
- * away everything since the last *deploy*, and deploying was the only way to
- * save at all. The header said "Last saved 14:32" the whole time, which was
- * true of localStorage and useless to the person who had just lost their work.
+ * Work is saved as a draft on the server (see draftSaving.ts). This copy is
+ * the net under that: written when the server does not take a save, and
+ * offered back on the next open when it is newer than both the deployed
+ * version and the server's draft. It used to be the only place work was kept,
+ * and nothing read it back, while the header claimed "Last saved 14:32".
  *
  * The decisions about a draft live here, away from React, so they can be tested
  * without a DOM: what a draft looks like, whether one is worth offering back,
@@ -129,16 +129,4 @@ export function buildDraft(input: {
     edges: input.edges,
     savedAt: (input.savedAt ?? new Date()).toISOString(),
   };
-}
-
-/**
- * Where the canvas stands. "Not deployed yet" used to show on every process
- * with no unsaved changes, live ones included.
- */
-export function headerStatus(lastSaved: Date | null, deployedVersion: number | null): string {
-  if (lastSaved) {
-    const base = deployedVersion ? `Changes to version ${deployedVersion}` : 'Draft';
-    return `${base} kept in this browser at ${lastSaved.toLocaleTimeString()} · Deploy to publish`;
-  }
-  return deployedVersion ? `Version ${deployedVersion} · no unsaved changes` : 'Not deployed yet';
 }

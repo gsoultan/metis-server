@@ -1,3 +1,4 @@
+import { discardDrafts, sampleProjectId } from '../support/api';
 import { Designer } from '../support/designer';
 import { expect, test, uniqueName } from '../support/test';
 
@@ -9,8 +10,10 @@ import { expect, test, uniqueName } from '../support/test';
  * spec creates for itself (see "a new process from a template").
  */
 test.describe('the process designer', () => {
-  test.beforeEach(async ({ page }) => {
-    // A draft left by an earlier test is kept per browser; each test starts clean.
+  test.beforeEach(async ({ page, api }) => {
+    // A draft left by an earlier test is kept on the server, and a copy may be
+    // in the browser; each test starts clean.
+    await discardDrafts(api, await sampleProjectId(api));
     await page.goto('/');
     await page.evaluate(() => {
       for (const key of Object.keys(localStorage)) if (/draft/i.test(key)) localStorage.removeItem(key);
@@ -32,8 +35,28 @@ test.describe('the process designer', () => {
     await designer.openFromProcesses('Expense approval');
     await designer.select('Who approves?');
 
-    await expect(page.getByRole('main').getByText('Not deployed yet')).toHaveCount(0);
-    await expect(page.getByRole('main').getByText(/Draft kept in this browser/)).toHaveCount(0);
+    await expect(designer.status).toHaveText(/^Version \d+ is live · no changes since$/);
+    await expect(page.getByRole('button', { name: 'Save' })).toBeDisabled();
+  });
+
+  test('work is saved as a draft on the server, listed, and opened again', async ({ page }) => {
+    const designer = new Designer(page);
+    await designer.openFromProcesses('Expense approval');
+
+    const about = await designer.openTab('Manager approves', 'About');
+    await about.getByRole('textbox', { name: 'Name' }).fill('Line manager approves');
+    await expect(designer.status).toHaveText(/^Unsaved changes · version \d+ is live$/);
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect(designer.status).toHaveText(/^Draft saved at .* · version \d+ is live$/);
+
+    // The list says the live process has changes waiting, and opening it
+    // opens the draft rather than the deployed version.
+    await page.goto('/models?tab=processes');
+    const row = page.getByRole('row').filter({ hasText: 'Expense approval' });
+    await expect(row.getByText('Draft changes')).toBeVisible();
+    await page.getByRole('button', { name: 'Edit Expense approval' }).click();
+    await expect(designer.step('Line manager approves')).toBeVisible();
+    await expect(designer.status).toHaveText(/^Draft saved at /);
   });
 
   test('clicking a step opens its settings, named after it', async ({ page }) => {
@@ -195,6 +218,35 @@ test.describe('the process designer', () => {
 });
 
 test.describe('a new process', () => {
+  test('is saved as a draft before it is deployed, and listed as one', async ({ page }) => {
+    const name = uniqueName('E2E draft');
+    await page.goto('/models?tab=processes');
+    await page.getByRole('button', { name: 'New process' }).click();
+    const wizard = page.getByRole('dialog', { name: 'Creation Wizard' });
+    await wizard.getByRole('textbox', { name: 'Display Name' }).fill(name);
+    await wizard.getByRole('button', { name: 'Next Step' }).click();
+    await wizard.getByRole('button', { name: 'Create Element' }).click();
+
+    const designer = new Designer(page);
+    await expect(designer.status).toHaveText('Add a step to start a draft');
+    await designer.canvas.getByRole('button', { name: 'Add a start' }).click();
+    // Saved on its own once the canvas sits still, and the address then names
+    // the draft so a reload opens the same work.
+    await expect(designer.status).toHaveText(/^Draft saved at .* · not deployed yet$/);
+    await expect(page).toHaveURL(/[?&]draft=e2e_draft_/);
+    await page.reload();
+    await expect(page.getByRole('textbox', { name: 'Process name' })).toHaveValue(name);
+    await expect(designer.status).toHaveText(/^Draft saved at /);
+
+    await page.goto('/models?tab=processes');
+    const row = page.getByRole('row').filter({ hasText: name });
+    await expect(row.getByText('Draft', { exact: true })).toBeVisible();
+    await expect(row.getByText('Not deployed')).toBeVisible();
+    await expect(row.getByRole('button', { name: 'Run' })).toBeDisabled();
+    await row.getByRole('button', { name: `Edit ${name}` }).click();
+    await expect(page.getByRole('textbox', { name: 'Process name' })).toHaveValue(name);
+  });
+
   test('is named in the wizard, built step by step, deployed, run and versioned', async ({ page }) => {
     const name = uniqueName('E2E blank');
     await page.goto('/models?tab=processes');

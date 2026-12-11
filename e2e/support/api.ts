@@ -80,3 +80,18 @@ export async function startProcess(
 export function shortReference(instanceId: string): string {
   return instanceId.replace(/-/g, '').slice(-6).toUpperCase();
 }
+
+/**
+ * Discards every draft in a project, so a test opens the deployed version
+ * and not what an earlier test left saved: the designer saves on its own a
+ * moment after the canvas stops changing.
+ */
+export async function discardDrafts(api: APIRequestContext, projectId: string): Promise<void> {
+  const response = await api.get(`/api/v1/projects/${projectId}/process-drafts`);
+  expect(response.ok(), `listing drafts: ${await response.text()}`).toBe(true);
+  const { drafts } = (await response.json()) as { drafts: Array<{ process_key: string }> };
+  for (const draft of drafts) {
+    const removed = await api.delete(`/api/v1/projects/${projectId}/process-drafts/${encodeURIComponent(draft.process_key)}`);
+    expect(removed.ok(), `discarding the draft of ${draft.process_key}: ${await removed.text()}`).toBe(true);
+  }
+}
