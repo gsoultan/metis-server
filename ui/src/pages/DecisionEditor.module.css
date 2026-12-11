@@ -59,3 +59,9 @@
   border-radius: var(--mantine-radius-md);
   background-color: light-dark(var(--mantine-color-gray-1), var(--mantine-color-dark-6));
 }
+
+/* Where the conditions would be, while there are none. */
+.noConditions {
+  border-bottom: 1px solid var(--mantine-color-default-border);
+  background-color: light-dark(var(--mantine-color-blue-0), var(--mantine-color-dark-6));
+}

@@ -113,3 +113,16 @@ describe('which version the editor has open', () => {
     expect(html).toContain('aria-label="Versions of Discount"');
   });
 });
+
+describe('a new decision', () => {
+  it('starts with no made-up condition and says how to add the ones the process has', () => {
+    const html = renderToStaticMarkup(
+      <MantineProvider>
+        <DecisionEditor />
+      </MantineProvider>,
+    );
+    expect(html).toContain('No conditions yet');
+    expect(html).toContain('Looks at nothing yet');
+    expect(html).not.toContain('value="amount"');
+  });
+});
