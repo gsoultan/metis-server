@@ -4,8 +4,8 @@ go 1.27.5
 
 require (
 	github.com/google/uuid v1.6.0
-	github.com/gsoultan/caduceus v0.2.5
-	github.com/gsoultan/metis v1.0.1
+	github.com/gsoultan/caduceus v0.3.0
+	github.com/gsoultan/metis v1.0.2
 	golang.org/x/crypto v0.60.0
 )
 
@@ -77,7 +77,7 @@ require (
 	github.com/google/pprof v0.0.0-20260604005048-7023385849c0 // indirect
 	github.com/grpc-ecosystem/grpc-gateway/v2 v2.34.0 // indirect
 	github.com/gsoultan/panmail-sdk v0.1.2 // indirect
-	github.com/gsoultan/storm/v2 v2.1.5 // indirect
+	github.com/gsoultan/storm/v2 v2.1.7 // indirect
 	github.com/in-toto/attestation v1.2.0 // indirect
 	github.com/in-toto/in-toto-golang v0.11.0 // indirect
 	github.com/mattn/go-colorable v0.1.14 // indirect
