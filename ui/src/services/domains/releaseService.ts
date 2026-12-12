@@ -15,7 +15,7 @@ function releasePath(projectId: string, name: string): string {
   return `${releasesPath(projectId)}/${encodeURIComponent(name)}`;
 }
 
-async function one(path: string, body?: unknown): Promise<Release> {
+async function one(path: string, body?: object): Promise<Release> {
   const reply = await requestJSON<{ release: Release }>(path, { method: 'POST', body });
   return reply.release;
 }

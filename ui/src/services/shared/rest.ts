@@ -4,7 +4,11 @@ import { reportSessionRefused } from "./sessionRefusal";
 
 type RequestOptions = {
   method?: string;
-  body?: unknown;
+  /**
+   * The value to send. requestJSON encodes it; a string here would be sent
+   * as a JSON string, which no endpoint reads, so it is not allowed.
+   */
+  body?: object;
   signal?: AbortSignal;
   headers?: Record<string, string>;
   auth?: boolean;

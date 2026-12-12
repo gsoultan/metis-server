@@ -46,7 +46,7 @@ export class PeopleSessionEnded extends Error {
  * a People token is never the User session's, and a refusal of it must not
  * sign a User out of the platform in the same browser.
  */
-async function asPerson<T>(token: string, path: string, init: { method?: string; body?: unknown; signal?: AbortSignal } = {}): Promise<T> {
+async function asPerson<T>(token: string, path: string, init: { method?: string; body?: object; signal?: AbortSignal } = {}): Promise<T> {
   try {
     return await requestJSON<T>(path, { ...init, auth: false, headers: { Authorization: `Bearer ${token}` } });
   } catch (error) {
