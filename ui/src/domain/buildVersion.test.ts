@@ -22,14 +22,14 @@ describe('readBuildIdentity', () => {
       label: 'v1.4.2',
       shortLabel: 'v1.4.2',
       released: true,
-      releaseUrl: 'https://github.com/gsoultan/metis/releases/tag/v1.4.2',
+      releaseUrl: 'https://github.com/gsoultan/metis-server/releases/tag/v1.4.2',
     });
   });
 
   it('links a pre-release tag too, which has its own page', () => {
     const identity = readBuildIdentity('v2.0.0-rc.1');
     expect(identity.released).toBe(true);
-    expect(identity.releaseUrl).toBe('https://github.com/gsoultan/metis/releases/tag/v2.0.0-rc.1');
+    expect(identity.releaseUrl).toBe('https://github.com/gsoultan/metis-server/releases/tag/v2.0.0-rc.1');
   });
 
   it('accepts build metadata after a plus', () => {
