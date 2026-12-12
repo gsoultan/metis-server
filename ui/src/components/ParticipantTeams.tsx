@@ -1,17 +1,21 @@
-import { Alert, Button, Group, Modal, Stack, TagsInput, Text } from '@mantine/core';
+import { Alert, Button, Group, Modal, Radio, Stack, TagsInput, Text } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { Info } from 'lucide-react';
 import { useState } from 'react';
 
+import { activationReady, heldWorkToSend, type HeldWorkChoice } from '../domain/participantActivation';
 import type { Participant } from '../domain/participantImport';
 import {
   MAX_TEAM_NAME_LENGTH,
   newTeams,
   teamsChanged,
   teamsSavedMessage,
+  teamsLeft,
   teamsToSave,
+  teamWorkMessage,
 } from '../domain/participantTeams';
 import { useParticipantGroups, useSetParticipantTeams } from '../hooks/useParticipants';
+import { ReasonField } from './inbox/ReasonField';
 
 /**
  * Puts a person in teams and takes them out, by hand.
@@ -33,16 +37,23 @@ function TeamsDialog({ person, onClose }: { person: Participant; onClose: () => 
   const existing = (data?.groups ?? []).map((group) => group.name);
   const name = person.display_name || person.username;
   const created = newTeams(teams, existing);
+  const left = teamsLeft(before, teams);
+  // What happens to the tasks they hold that came to them through a team they
+  // leave. Left alone they stay with them, as they always did.
+  const [work, setWork] = useState<HeldWorkChoice>({ do: 'keep', to: null, reason: '' });
+  // Nothing held is counted before saving, so a move is treated as moving one.
+  const ready = left.length === 0 || activationReady(work, 1);
 
   const save = () => {
     setParticipantTeams.mutate(
-      { id: person.id, teams: teamsToSave(teams) },
+      { id: person.id, teams: teamsToSave(teams), work: left.length > 0 ? heldWorkToSend(work, 1) : undefined },
       {
         onSuccess: (change) => {
+          const moved = teamWorkMessage(change.teamWork);
           notifications.show({
             title: 'Teams saved',
-            message: teamsSavedMessage(name, change.groups, change.created),
-            color: 'teal',
+            message: [teamsSavedMessage(name, change.groups, change.created), moved].filter(Boolean).join(' '),
+            color: change.teamWork?.kept?.length ? 'yellow' : 'teal',
           });
           onClose();
         },
@@ -84,13 +95,37 @@ function TeamsDialog({ person, onClose }: { person: Participant; onClose: () => 
               </Text>
             </Alert>
           )}
+          {left.length > 0 && (
+            <Radio.Group
+              label={`Tasks they hold through ${left.join(', ')}`}
+              value={work.do}
+              onChange={(value) => setWork((w) => ({ ...w, do: value as HeldWorkChoice['do'] }))}
+            >
+              <Stack gap="xs" mt="xs">
+                <Radio
+                  value="offer_again"
+                  label="Offer them again"
+                  description="Each goes to whoever its step's rules find now, the way it would if it were new."
+                />
+                <Radio
+                  value="release"
+                  label="Put them back on offer"
+                  description="Whoever the step offers them to can claim them."
+                />
+                <Radio value="keep" label="Leave them with them" description="They stay in their inbox." />
+              </Stack>
+            </Radio.Group>
+          )}
+          {left.length > 0 && work.do !== 'keep' && (
+            <ReasonField value={work.reason} onChange={(reason) => setWork((w) => ({ ...w, reason }))} />
+          )}
           <Text size="xs" c="dimmed">
-            Tasks already in somebody's inbox stay where they are. A task waiting for a team is offered to whoever is in
+            Tasks already in somebody's inbox stay where they are unless you choose otherwise above. A task waiting for a team is offered to whoever is in
             it when they look.
           </Text>
           <Group justify="flex-end">
             <Button variant="default" onClick={onClose}>Cancel</Button>
-            <Button type="submit" loading={setParticipantTeams.isPending} disabled={!teamsChanged(before, teams)}>
+            <Button type="submit" loading={setParticipantTeams.isPending} disabled={!teamsChanged(before, teams) || !ready}>
               Save teams
             </Button>
           </Group>

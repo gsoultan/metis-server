@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { processService } from '../services/api';
 import { useAppStore } from '../store/useAppStore';
-import type { ImportSummary } from '../domain/participantImport';
+import type { Away, ImportSummary } from '../domain/participantImport';
 import type { ImportCheck } from '../domain/peopleImportCheck';
 import { errorMessage } from '../services/shared/errors';
 import type { HeldWork, ParticipantsPageQuery } from '../services/domains/participantService';
@@ -179,13 +179,18 @@ export const useSetParticipantPassword = () => {
 export const useSetParticipantTeams = () => {
   const queryClient = useQueryClient();
   const currentProjectId = useAppStore((state) => state.currentProjectId);
-  return useMutation<{ groups: string[]; created: number }, Error, { id: string; teams: string[] }>({
-    mutationFn: async ({ id, teams }) => {
+  return useMutation<
+    Awaited<ReturnType<typeof processService.setParticipantTeams>>,
+    Error,
+    { id: string; teams: string[]; work?: HeldWork }
+  >({
+    mutationFn: async ({ id, teams, work }) => {
       if (!currentProjectId) throw new Error('No project selected');
-      return processService.setParticipantTeams(currentProjectId, id, teams);
+      return processService.setParticipantTeams(currentProjectId, id, teams, undefined, work);
     },
-    onSuccess: () => {
+    onSuccess: (change) => {
       queryClient.invalidateQueries({ queryKey: ['participants', currentProjectId] });
+      if (change.teamWork) queryClient.invalidateQueries({ queryKey: ['tasks'] });
     },
     onError: (error: unknown) => {
       notifications.show({
@@ -301,6 +306,78 @@ export const useSetParticipantActive = () => {
       notifications.show({
         title: 'Nothing changed',
         message: errorMessage(error, 'They are as they were.'),
+        color: 'red',
+      });
+    },
+  });
+};
+
+/** Marks somebody away until a time, or back with away null. */
+export const useSetParticipantAway = () => {
+  const queryClient = useQueryClient();
+  const currentProjectId = useAppStore((state) => state.currentProjectId);
+  return useMutation({
+    mutationFn: ({ id, away }: { id: string; away: Away | null }) => {
+      if (!currentProjectId) throw new Error('No project selected');
+      return processService.setParticipantAway(currentProjectId, id, away);
+    },
+    onSuccess: (_, { away }) => {
+      queryClient.invalidateQueries({ queryKey: ['participants', currentProjectId] });
+      notifications.show({
+        title: away ? 'Marked away' : 'Marked back',
+        message: away
+          ? 'Steps that skip people who are away pass them by until then. Their tasks stay with them.'
+          : 'Steps offer them work again.',
+        color: 'teal',
+      });
+    },
+    onError: (error: unknown) => {
+      notifications.show({
+        title: 'Nothing changed',
+        message: errorMessage(error, 'Their leave is as it was.'),
+        color: 'red',
+      });
+    },
+  });
+};
+
+/** The people above somebody, read through a person field (reports_to unless named). */
+export const useManagers = (participantId: string | null, field?: string) => {
+  const currentProjectId = useAppStore((state) => state.currentProjectId);
+  const token = useAppStore((state) => state.token);
+  return useQuery({
+    queryKey: ['participants', currentProjectId, 'managers', participantId, field ?? 'reports_to'],
+    queryFn: ({ signal }) => processService.listManagers(currentProjectId ?? '', participantId ?? '', field, signal),
+    enabled: !!currentProjectId && !!token && !!participantId,
+  });
+};
+
+/** The people below somebody: their direct reports, or everybody below them. */
+export const useReports = (participantId: string | null, depth: number | 'all', field?: string) => {
+  const currentProjectId = useAppStore((state) => state.currentProjectId);
+  const token = useAppStore((state) => state.token);
+  return useQuery({
+    queryKey: ['participants', currentProjectId, 'reports', participantId, field ?? 'reports_to', depth],
+    queryFn: ({ signal }) =>
+      processService.listReports(currentProjectId ?? '', participantId ?? '', depth, field, signal),
+    enabled: !!currentProjectId && !!token && !!participantId,
+  });
+};
+
+/** Offers an open task to whoever its step's rules find now. */
+export const useOfferTaskAgain = () => {
+  const queryClient = useQueryClient();
+  const currentProjectId = useAppStore((state) => state.currentProjectId);
+  return useMutation({
+    mutationFn: ({ id, reason }: { id: string; reason: string }) => processService.offerTaskAgain(id, reason),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['participants', currentProjectId] });
+      queryClient.invalidateQueries({ queryKey: ['tasks'] });
+    },
+    onError: (error: unknown) => {
+      notifications.show({
+        title: 'The task was not offered again',
+        message: errorMessage(error, 'It is where it was.'),
         color: 'red',
       });
     },

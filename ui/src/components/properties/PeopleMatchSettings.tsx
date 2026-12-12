@@ -1,36 +1,35 @@
 import {
-  ActionIcon,
   Alert,
   Button,
   Group,
-  MultiSelect,
   Paper,
   SegmentedControl,
   Select,
   Stack,
   Switch,
-  TagsInput,
   Text,
-  TextInput,
   type ComboboxItem,
 } from '@mantine/core';
-import { Plus, Trash2 } from 'lucide-react';
+import { Plus } from 'lucide-react';
 
 import {
   conditionFor,
-  conditionProblem,
-  describeMatch,
-  kindOf,
-  MATCH_OP_LABELS,
+  describeWhen,
+  describeWhere,
+  ESCALATION_CHOICES,
+  matchWarnings,
   MATCH_USERNAME,
   MAX_MATCH_CONDITIONS,
-  opsFor,
-  withOp,
+  ruleListOf,
   type MatchCondition,
+  type MatchPick,
+  type MatchRule,
   type PeopleMatch,
   type PersonField,
   type StarterDetails,
 } from '../../domain/personFields';
+import { ConditionRow } from './ConditionRow';
+import { RulesEditorButton } from './RulesEditor';
 
 interface PeopleMatchFieldsProps {
   match: PeopleMatch;
@@ -56,14 +55,23 @@ export function PeopleMatchFields({ match, onChange, fields, fieldsLoading, peop
     ...fields.map((field) => ({ value: field.key, label: field.label })),
     { value: MATCH_USERNAME, label: 'Username' },
   ];
+  const rules = ruleListOf(match);
+  // One unnamed rule for every request is edited here; more, or one with
+  // conditions on the request, is edited in the rules editor.
+  const simple = !match.rules || match.rules.length === 0 || (match.rules.length === 1 && isPlainRule(match.rules[0]));
+  const where = simple ? (match.rules?.[0]?.where ?? match.where) : [];
+  const setWhere = (next: MatchCondition[]) =>
+    onChange(match.rules && match.rules.length === 1 ? { ...match, rules: [{ ...match.rules[0], where: next }] } : { ...match, where: next });
   const setCondition = (index: number, condition: MatchCondition) =>
-    onChange({ ...match, where: match.where.map((current, i) => (i === index ? condition : current)) });
-  const removeCondition = (index: number) => onChange({ ...match, where: match.where.filter((_, i) => i !== index) });
+    setWhere(where.map((current, i) => (i === index ? condition : current)));
+  const removeCondition = (index: number) => setWhere(where.filter((_, i) => i !== index));
   const addCondition = () => {
-    const used = new Set(match.where.map((condition) => condition.field));
+    const used = new Set(where.map((condition) => condition.field));
     const next = fields.find((field) => !used.has(field.key))?.key ?? fields[0]?.key ?? MATCH_USERNAME;
-    onChange({ ...match, where: [...match.where, conditionFor(next, fields)] });
+    setWhere([...where, conditionFor(next, fields)]);
   };
+  const warnings = matchWarnings(match);
+  const pick = match.pick ?? 'first';
 
   return (
     <Stack gap="sm">
@@ -76,35 +84,107 @@ export function PeopleMatchFields({ match, onChange, fields, fieldsLoading, peop
         </Alert>
       )}
 
-      {match.where.map((condition, index) => (
-        <ConditionRow
-          key={index}
-          index={index}
-          condition={condition}
-          fields={fields}
-          fieldOptions={fieldOptions}
-          people={people}
-          onChange={(next) => setCondition(index, next)}
-          onRemove={() => removeCondition(index)}
+      {simple ? (
+        <>
+          {where.map((condition, index) => (
+            <ConditionRow
+              key={index}
+              index={index}
+              condition={condition}
+              fields={fields}
+              fieldOptions={fieldOptions}
+              people={people}
+              onChange={(next) => setCondition(index, next)}
+              onRemove={() => removeCondition(index)}
+            />
+          ))}
+
+          <Group justify="space-between">
+            <Button
+              size="compact-xs"
+              variant="light"
+              leftSection={<Plus size={12} />}
+              onClick={addCondition}
+              disabled={where.length >= MAX_MATCH_CONDITIONS}
+            >
+              Add a condition
+            </Button>
+            {where.length > 1 && <Text size="xs" c="dimmed">A person must meet every condition.</Text>}
+          </Group>
+
+          <Text size="sm" c="dimmed">
+            Offered to: {describeWhere(where, fields, match.team)}.
+          </Text>
+        </>
+      ) : (
+        <RuleSummary rules={rules} fields={fields} team={match.team} pick={pick} />
+      )}
+
+      <RulesEditorButton
+        match={match}
+        onChange={onChange}
+        fields={fields}
+        people={people}
+        label={simple ? 'Different people for different requests…' : 'Edit the rules'}
+      />
+
+      {warnings.length > 0 && (
+        <Alert color="yellow" variant="light" p="xs" title="Worth a look">
+          <Stack gap={4}>
+            {warnings.map((warning) => (
+              <Text key={warning} size="xs">{warning}</Text>
+            ))}
+          </Stack>
+        </Alert>
+      )}
+
+      <Select
+        label="Only people in this team"
+        placeholder="Anybody in the project"
+        description="Whatever the rules find, the step goes only to members of this team."
+        data={teams}
+        value={match.team || null}
+        onChange={(value) => onChange({ ...match, team: value ?? undefined })}
+        searchable
+        clearable
+      />
+
+      {rules.length > 1 && (
+        <Stack gap={4}>
+          <Text size="sm" fw={500}>With several rules</Text>
+          <SegmentedControl
+            aria-label="Which rules offer the step"
+            fullWidth
+            value={pick}
+            onChange={(value) =>
+              onChange({ ...match, pick: value as MatchPick, ...(value === 'all' ? { escalate_after: undefined } : {}) })
+            }
+            data={[
+              { label: 'The first rule that finds somebody', value: 'first' },
+              { label: 'Everyone any rule finds', value: 'all' },
+            ]}
+          />
+        </Stack>
+      )}
+
+      {rules.length > 1 && pick === 'first' && (
+        <Select
+          label="If nobody takes it"
+          placeholder="It waits"
+          description="Offer it to the next rule that finds somebody, and so on down the list."
+          data={ESCALATION_CHOICES}
+          value={match.escalate_after || null}
+          onChange={(value) => onChange({ ...match, escalate_after: value ?? undefined })}
+          clearable
         />
-      ))}
+      )}
 
-      <Group justify="space-between">
-        <Button
-          size="compact-xs"
-          variant="light"
-          leftSection={<Plus size={12} />}
-          onClick={addCondition}
-          disabled={match.where.length >= MAX_MATCH_CONDITIONS}
-        >
-          Add a condition
-        </Button>
-        {match.where.length > 1 && <Text size="xs" c="dimmed">A person must meet every condition.</Text>}
-      </Group>
-
-      <Text size="sm" c="dimmed">
-        Offered to: {describeMatch(match, fields)}.
-      </Text>
+      <Switch
+        label="Skip people who are away"
+        description="Leave out anybody marked away on the People page. If everyone a rule finds is away, the next rule is tried."
+        checked={match.skip_away ?? false}
+        onChange={(event) => onChange({ ...match, skip_away: event.currentTarget.checked })}
+      />
 
       <Stack gap={4}>
         <Text size="sm" fw={500}>The starter's details</Text>
@@ -150,123 +230,34 @@ export function PeopleMatchFields({ match, onChange, fields, fieldsLoading, peop
   );
 }
 
-interface ConditionRowProps {
-  index: number;
-  condition: MatchCondition;
-  fields: readonly PersonField[];
-  fieldOptions: ComboboxItem[];
-  people: ComboboxItem[];
-  onChange: (condition: MatchCondition) => void;
-  onRemove: () => void;
+/** A rule with no name and no conditions on the request: one list of conditions. */
+function isPlainRule(rule: MatchRule): boolean {
+  return !rule.name && (rule.when ?? []).length === 0;
 }
 
-function ConditionRow({ index, condition, fields, fieldOptions, people, onChange, onRemove }: ConditionRowProps) {
-  const kind = kindOf(condition.field, fields) ?? 'text';
-  const field = fields.find((candidate) => candidate.key === condition.field);
-  const options = field?.options ?? [];
-  const problem = conditionProblem(condition, fields);
-  const known = fieldOptions.some((option) => option.value === condition.field);
-  const fieldData = known ? fieldOptions : [...fieldOptions, { value: condition.field, label: `${condition.field} (not defined)` }];
-  const number = index + 1;
+interface RuleSummaryProps {
+  rules: MatchRule[];
+  fields: readonly PersonField[];
+  team?: string;
+  pick: MatchPick;
+}
 
+/** The rules in order, one line each, as the side panel shows them. */
+export function RuleSummary({ rules, fields, team, pick }: RuleSummaryProps) {
   return (
-    <Paper withBorder p="sm" radius="md">
-      <Stack gap="xs">
-        <Group gap="xs" wrap="nowrap" align="center">
-          <Select
-            aria-label={`Field of condition ${number}`}
-            data={fieldData}
-            value={condition.field}
-            onChange={(value) => value && onChange(conditionFor(value, fields))}
-            allowDeselect={false}
-            searchable
-            style={{ flex: 1 }}
-          />
-          <Select
-            aria-label={`Test of condition ${number}`}
-            data={opsFor(kind).map((op) => ({ value: op, label: MATCH_OP_LABELS[op] }))}
-            value={condition.op}
-            onChange={(value) => value && onChange(withOp(condition, value as MatchCondition['op']))}
-            allowDeselect={false}
-            style={{ flex: 1 }}
-          />
-          <ActionIcon variant="subtle" color="red" size="sm" aria-label={`Remove condition ${number}`} onClick={onRemove}>
-            <Trash2 size={14} />
-          </ActionIcon>
-        </Group>
-
-        {(condition.op === 'is' || condition.op === 'at_least') &&
-          (kind === 'choice' ? (
-            <Select
-              aria-label={`Value of condition ${number}`}
-              placeholder="Choose"
-              data={options}
-              value={condition.value ?? null}
-              onChange={(value) => onChange({ ...condition, value: value ?? '' })}
-              searchable
-            />
-          ) : kind === 'person' || kind === 'username' ? (
-            <Select
-              aria-label={`Value of condition ${number}`}
-              placeholder="Choose a person"
-              data={people}
-              value={condition.value || null}
-              onChange={(value) => onChange({ ...condition, value: value ?? '' })}
-              searchable
-            />
-          ) : (
-            <TextInput
-              aria-label={`Value of condition ${number}`}
-              placeholder="e.g. Jakarta"
-              value={condition.value ?? ''}
-              onChange={(event) => onChange({ ...condition, value: event.currentTarget.value })}
-            />
-          ))}
-
-        {condition.op === 'one_of' &&
-          (kind === 'choice' || kind === 'person' || kind === 'username' ? (
-            <MultiSelect
-              aria-label={`Values of condition ${number}`}
-              placeholder="Choose one or more"
-              data={kind === 'choice' ? options : people}
-              value={condition.values ?? []}
-              onChange={(values) => onChange({ ...condition, values })}
-              searchable
-            />
-          ) : (
-            <TagsInput
-              aria-label={`Values of condition ${number}`}
-              placeholder="Type a value and press Enter"
-              value={condition.values ?? []}
-              onChange={(values) => onChange({ ...condition, values })}
-            />
-          ))}
-
-        {condition.op === 'same_as_starter' && (
-          <Select
-            aria-label={`Starter's field for condition ${number}`}
-            description="The starter's field it is compared with"
-            data={fieldOptions}
-            value={condition.starter_field || condition.field}
-            onChange={(value) =>
-              onChange({ ...condition, starter_field: value && value !== condition.field ? value : undefined })
-            }
-            allowDeselect={false}
-          />
-        )}
-
-        {condition.op === 'same_as_person' && (
-          <TextInput
-            aria-label={`Process value of condition ${number}`}
-            description="The process value that holds that person's username, like a form field's name"
-            placeholder="e.g. requestedFor"
-            value={condition.variable ?? ''}
-            onChange={(event) => onChange({ ...condition, variable: event.currentTarget.value.trim() })}
-          />
-        )}
-
-        {problem && <Text size="xs" c="red">{problem}</Text>}
-      </Stack>
-    </Paper>
+    <Stack gap={6}>
+      <Text size="xs" c="dimmed">
+        {pick === 'all' ? 'Everyone any of these rules finds gets it.' : 'Tried in order; the first that finds somebody chooses.'}
+      </Text>
+      {rules.map((rule, index) => (
+        <Paper key={index} withBorder p="xs" radius="md">
+          <Text size="sm" fw={500}>
+            {index + 1}. {rule.name || `Rule ${index + 1}`}
+          </Text>
+          <Text size="xs" c="dimmed">When: {describeWhen(rule.when, fields)}</Text>
+          <Text size="xs">Offer to: {describeWhere(rule.where ?? [], fields, team)}</Text>
+        </Paper>
+      ))}
+    </Stack>
   );
 }
