@@ -25,6 +25,7 @@ import {
 } from '../../domain/peopleImportSource';
 import { useCheckParticipantImport, useImportParticipants } from '../../hooks/useParticipants';
 import { useSaveSource } from '../../hooks/useParticipantSources';
+import { usePersonFields } from '../../hooks/usePersonFields';
 import { errorMessage } from '../../services/shared/errors';
 import { RequestError } from '../../services/shared/rest';
 import { CheckStep } from './CheckStep';
@@ -67,6 +68,7 @@ export function PeopleImportWizard({ opened, onClose, allowDatabase, allowKeepIn
   const checkImport = useCheckParticipantImport();
   const runImport = useImportParticipants();
   const saveSource = useSaveSource();
+  const { data: personFields = [] } = usePersonFields();
 
   const reset = () => {
     setStep(STEP.source);
@@ -102,12 +104,12 @@ export function PeopleImportWizard({ opened, onClose, allowDatabase, allowKeepIn
         if (head.fields.length === 0) throw new Error('The file has no header row naming its columns.');
         const read = draft.file.size <= CSV_HEAD_BYTES ? head.rows : -1;
         setTested({ read, counts: {}, fields: head.fields, sample: head.sample, rows: [] });
-        setMapping(guessMapping(head.fields));
+        setMapping(guessMapping(head.fields, personFields));
         return;
       }
       const found = await checkImport.mutateAsync(sourceRequest(draft, {}, false));
       setTested(found);
-      setMapping(guessMapping(found.fields));
+      setMapping(guessMapping(found.fields, personFields));
     } catch (error) {
       setTested(null);
       setTestError(errorMessage(error, 'The source could not be read.'));
@@ -188,7 +190,7 @@ export function PeopleImportWizard({ opened, onClose, allowDatabase, allowKeepIn
           />
         )}
         {step === STEP.match && tested && (
-          <MatchStep fields={tested.fields} sample={tested.sample} mapping={mapping} onChange={(next) => { setMapping(next); setCheck(null); }} />
+          <MatchStep fields={tested.fields} sample={tested.sample} mapping={mapping} personFields={personFields} onChange={(next) => { setMapping(next); setCheck(null); }} />
         )}
         {step === STEP.check && uncheckable && (
           <Alert color="blue" variant="light" radius="md" icon={<Info size={16} />} title="This Metis engine cannot check rows first">

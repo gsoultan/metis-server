@@ -2,9 +2,18 @@ import { MultiSelect, SegmentedControl, Select, Stack, type ComboboxItem } from 
 import type { ReactNode } from 'react';
 
 import { groupOptions, peopleOptions } from '../../domain/assignmentDirectory';
+import {
+  newPeopleMatch,
+  PEOPLE_MATCH_PROPERTY,
+  peopleMatchOf,
+  peopleMatchUpdate,
+  type PersonField,
+} from '../../domain/personFields';
 import { useParticipantGroups, useParticipants } from '../../hooks/useParticipants';
+import { usePersonFields } from '../../hooks/usePersonFields';
 import { asText, asTextList, type BPMNNodeData } from '../../types/bpmn';
 import type { NodeConfigProps } from '../PropertyPanel';
+import { PeopleMatchFields } from './PeopleMatchSettings';
 import { PropertySection } from './PropertySection';
 
 /**
@@ -23,28 +32,49 @@ import { PropertySection } from './PropertySection';
  * are who a process gives work to. A name the step already carries that is
  * not in the directory stays listed, marked as such, so it is not lost.
  */
-export function AssignmentSettings({ data, onUpdate, children }: Pick<NodeConfigProps, 'data' | 'onUpdate'> & { children?: ReactNode }) {
+export function AssignmentSettings({
+  data,
+  onUpdate,
+  children,
+  allowMatch = false,
+}: Pick<NodeConfigProps, 'data' | 'onUpdate'> & {
+  children?: ReactNode;
+  /** Whether the step can be offered to the people whose details match: user steps only, as the engine has it. */
+  allowMatch?: boolean;
+}) {
   const { data: participantsData } = useParticipants();
   const { data: groupsData } = useParticipantGroups();
+  const { data: personFields = [], isLoading: fieldsLoading } = usePersonFields();
 
   const people = peopleOptions(participantsData?.participants ?? [], [
     asText(data.assignee),
     ...asTextList(data.candidateUsers),
   ]);
-  const teams = groupOptions(groupsData?.groups ?? [], asTextList(data.candidateGroups));
+  const match = allowMatch ? peopleMatchOf(data[PEOPLE_MATCH_PROPERTY]) : undefined;
+  const teams = groupOptions(groupsData?.groups ?? [], [
+    ...asTextList(data.candidateGroups),
+    ...(match?.fallback_group ? [match.fallback_group] : []),
+  ]);
 
   return (
     <PropertySection
       title="Who does this"
       hint="Give it to one person, or offer it to several and let one take it."
     >
-      <AssignmentFields data={data} onUpdate={onUpdate} people={people} teams={teams} />
+      <AssignmentFields
+        data={data}
+        onUpdate={onUpdate}
+        people={people}
+        teams={teams}
+        personFields={allowMatch ? personFields : undefined}
+        fieldsLoading={fieldsLoading}
+      />
       {children}
     </PropertySection>
   );
 }
 
-type AssignmentMode = 'direct' | 'pool';
+type AssignmentMode = 'direct' | 'pool' | 'match';
 
 /**
  * How the step names who does it, read from what it names.
@@ -54,7 +84,8 @@ type AssignmentMode = 'direct' | 'pool';
  * settings, say, where a held choice stayed on "One person" and hid the teams
  * just given to the step.
  */
-function assignmentModeOf(data: BPMNNodeData): AssignmentMode {
+function assignmentModeOf(data: BPMNNodeData, allowMatch: boolean): AssignmentMode {
+  if (allowMatch && peopleMatchOf(data[PEOPLE_MATCH_PROPERTY])) return 'match';
   if (asText(data.assignee)) return 'direct';
   if (asTextList(data.candidateUsers).length > 0 || asTextList(data.candidateGroups).length > 0) return 'pool';
   return asText(data.assignmentMode) === 'pool' ? 'pool' : 'direct';
@@ -64,6 +95,9 @@ interface AssignmentFieldsProps extends Pick<NodeConfigProps, 'data' | 'onUpdate
   /** Who the step can be given to, as the pickers list them. */
   people: ComboboxItem[];
   teams: ComboboxItem[];
+  /** The project's person fields, when the step can be offered to the people who match. */
+  personFields?: readonly PersonField[];
+  fieldsLoading?: boolean;
 }
 
 /**
@@ -71,8 +105,12 @@ interface AssignmentFieldsProps extends Pick<NodeConfigProps, 'data' | 'onUpdate
  * names a person and a team at once without its author seeing both. Each list
  * says which way it belongs to, so emptying it does not flip the choice back.
  */
-export function AssignmentFields({ data, onUpdate, people, teams }: AssignmentFieldsProps) {
-  const mode = assignmentModeOf(data);
+export function AssignmentFields({ data, onUpdate, people, teams, personFields, fieldsLoading }: AssignmentFieldsProps) {
+  const allowMatch = personFields !== undefined;
+  const mode = assignmentModeOf(data, allowMatch);
+  const match = peopleMatchOf(data[PEOPLE_MATCH_PROPERTY]);
+  // Leaving "People who match" forgets the rule, as the other ways forget each other.
+  const noMatch = allowMatch && match ? peopleMatchUpdate(undefined) : {};
 
   return (
     <>
@@ -82,18 +120,36 @@ export function AssignmentFields({ data, onUpdate, people, teams }: AssignmentFi
         value={mode}
         onChange={(val) => {
           if (val === 'direct') {
-            onUpdate({ assignmentMode: 'direct', candidateUsers: [], candidateGroups: [] });
+            onUpdate({ assignmentMode: 'direct', candidateUsers: [], candidateGroups: [], ...noMatch });
+          } else if (val === 'match') {
+            onUpdate({
+              assignmentMode: 'match',
+              assignee: '',
+              candidateUsers: [],
+              candidateGroups: [],
+              ...peopleMatchUpdate(match ?? newPeopleMatch(personFields ?? [])),
+            });
           } else {
-            onUpdate({ assignmentMode: 'pool', assignee: '' });
+            onUpdate({ assignmentMode: 'pool', assignee: '', ...noMatch });
           }
         }}
         data={[
           { label: 'One person', value: 'direct' },
           { label: 'Anyone from a group', value: 'pool' },
+          ...(allowMatch ? [{ label: 'People who match', value: 'match' }] : []),
         ]}
       />
 
-      {mode === 'direct' ? (
+      {mode === 'match' ? (
+        <PeopleMatchFields
+          match={match ?? newPeopleMatch(personFields ?? [])}
+          onChange={(next) => onUpdate(peopleMatchUpdate(next))}
+          fields={personFields ?? []}
+          fieldsLoading={fieldsLoading}
+          people={people}
+          teams={teams}
+        />
+      ) : mode === 'direct' ? (
         <Select
           label="Assign to"
           placeholder="Choose a person from this project's People"

@@ -6,6 +6,7 @@ import { reportSessionRefused } from "../shared/sessionRefusal";
 import { raiseIfRefused } from "../raise";
 import type { ImportSummary, Participant } from "../../domain/participantImport";
 import type { ImportCheck } from "../../domain/peopleImportCheck";
+import type { PersonField } from "../../domain/personFields";
 import type { PersonDevice } from "./peopleService";
 
 interface ListParticipantsResponse {
@@ -183,6 +184,52 @@ export const participantService = {
     );
     raiseIfRefused(response);
     return { groups: response.groups ?? [], created: response.created ?? 0 };
+  },
+
+  /** The facts this project keeps about its people, in the order they are shown. */
+  async listPersonFields(projectId: string, signal?: AbortSignal): Promise<PersonField[]> {
+    const response = await requestJSON<{ fields?: PersonField[]; err?: string }>(
+      `/person-fields?project_id=${encodeURIComponent(projectId)}`,
+      { signal },
+    );
+    raiseIfRefused(response);
+    return response.fields ?? [];
+  },
+
+  /** Defines the field its key names, or changes its label, kind or options. */
+  async savePersonField(projectId: string, field: PersonField, signal?: AbortSignal): Promise<PersonField | undefined> {
+    const response = await requestJSON<{ field?: PersonField; err?: string }>(
+      `/person-fields/${encodeURIComponent(field.key)}?project_id=${encodeURIComponent(projectId)}`,
+      {
+        method: "PUT",
+        body: { label: field.label, kind: field.kind, options: field.options ?? [], position: field.position ?? 0 },
+        signal,
+      },
+    );
+    raiseIfRefused(response);
+    return response.field;
+  },
+
+  /** Takes a field away, with every person's value for it. */
+  async deletePersonField(projectId: string, key: string, signal?: AbortSignal) {
+    const response = await requestJSON<{ err?: string }>(
+      `/person-fields/${encodeURIComponent(key)}?project_id=${encodeURIComponent(projectId)}`,
+      { method: "DELETE", signal },
+    );
+    raiseIfRefused(response);
+  },
+
+  /**
+   * Sets the values it names and leaves a person's others as they are. An
+   * empty value clears one.
+   */
+  async setParticipantFields(projectId: string, id: string, fields: Record<string, string>, signal?: AbortSignal) {
+    const response = await requestJSON<{ fields?: Record<string, string>; err?: string }>(
+      `/participants/${encodeURIComponent(id)}/fields?project_id=${encodeURIComponent(projectId)}`,
+      { method: "PUT", body: { fields }, signal },
+    );
+    raiseIfRefused(response);
+    return response.fields ?? {};
   },
 
   /** Gives a person a password for the People login, ending their sessions. */

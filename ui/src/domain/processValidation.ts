@@ -24,6 +24,7 @@ import { missingStepFields, type StepSchemas, unmappedParameters } from './conne
 import { connection, serviceImplementation, webAddress, workerTopic } from './serviceImplementation';
 import { isExpression, type AssignmentDirectory } from './assignmentDirectory';
 import { startTriggerOf, startTriggerProblems, type StartStepData } from './startTrigger';
+import { PEOPLE_MATCH_PROPERTY, peopleMatchOf } from './personFields';
 
 export type IssueSeverity = 'error' | 'warning';
 
@@ -256,7 +257,8 @@ function serviceTaskWarning(node: CheckableNode, problem: ServiceTaskProblem): V
  * A user step and a manual step alike: the server holds both to the rule, and
  * the designer names people for both with the same fields. A user step whose
  * assignment table names who does it is named when the task arrives, so it is
- * left alone. A manual step's is not: the engine asks a table only for a user
+ * left alone, as is one offered to the people whose details match. A manual
+ * step's is not: the engine asks a table and matches people only for a user
  * step.
  *
  * Exported for the property panel's suggestions, which make the same check on
@@ -288,7 +290,8 @@ function namesSomebody(node: CheckableNode): boolean {
     named([asText(data.assignee)]) ||
     named(asTextList(data.candidateUsers)) ||
     named(asTextList(data.candidateGroups)) ||
-    (node.type === ASSIGNED_BY_A_TABLE && named([asText(data.assignment_decision_key)]))
+    (node.type === ASSIGNED_BY_A_TABLE && named([asText(data.assignment_decision_key)])) ||
+    (node.type === ASSIGNED_BY_A_TABLE && (peopleMatchOf(data[PEOPLE_MATCH_PROPERTY])?.where.length ?? 0) > 0)
   );
 }
 

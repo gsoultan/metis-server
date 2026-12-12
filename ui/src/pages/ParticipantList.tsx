@@ -15,7 +15,7 @@ import {
   ThemeIcon,
   Tooltip,
 } from '@mantine/core';
-import { KeyRound, Search, Trash2, Upload, UserCheck, UserCircle, UserX, Users, UsersRound } from 'lucide-react';
+import { IdCard, KeyRound, Search, Trash2, Upload, UserCheck, UserCircle, UserX, Users, UsersRound } from 'lucide-react';
 import { useDebouncedValue } from '@mantine/hooks';
 import { useState } from 'react';
 
@@ -23,6 +23,8 @@ import { PageHeader } from '../components/PageHeader';
 import { NewPasswordInput } from '../components/password/NewPasswordInput';
 import { ParticipantActivation } from '../components/ParticipantActivation';
 import { ParticipantTeams } from '../components/ParticipantTeams';
+import { ParticipantFields } from '../components/ParticipantFields';
+import { PersonFields } from '../components/PersonFields';
 import { DeviceCount } from '../components/DeviceCount';
 import { ParticipantDevices } from '../components/ParticipantDevices';
 import { useDeviceCounts } from '../hooks/useParticipantDevices';
@@ -103,6 +105,8 @@ export function ParticipantList() {
   const [activating, setActivating] = useState<string | null>(null);
   // The person whose teams are being changed.
   const [teamsFor, setTeamsFor] = useState<string | null>(null);
+  // The person whose details (department, grade…) are being changed.
+  const [fieldsFor, setFieldsFor] = useState<string | null>(null);
   const [importOpen, setImportOpen] = useState(false);
 
   const listed: Participant[] = data?.participants ?? [];
@@ -124,6 +128,7 @@ export function ParticipantList() {
   const passwordPerson = listed.find((person) => person.id === passwordFor) ?? null;
   const activatingPerson = listed.find((person) => person.id === activating) ?? null;
   const teamsPerson = listed.find((person) => person.id === teamsFor) ?? null;
+  const fieldsPerson = listed.find((person) => person.id === fieldsFor) ?? null;
 
   if (error) {
     return <ErrorState error={error} action="load the people in this project" onRetry={() => refetch()} />;
@@ -288,6 +293,17 @@ export function ParticipantList() {
                             </Tooltip>
                           )}
                           {isDesigner && (
+                            <Tooltip label="Set their details, like department or grade">
+                              <ActionIcon
+                                variant="subtle"
+                                aria-label={`Change the details of ${person.display_name || person.username}`}
+                                onClick={() => setFieldsFor(person.id)}
+                              >
+                                <IdCard size={16} />
+                              </ActionIcon>
+                            </Tooltip>
+                          )}
+                          {isDesigner && (
                             <Tooltip label={person.active ? 'Stop them signing in and getting work; settle the tasks they hold' : 'Let them sign in and get work again'}>
                               <ActionIcon
                                 variant="subtle"
@@ -365,14 +381,16 @@ export function ParticipantList() {
         )}
       </Card>
 
+      {isDesigner && <PersonFields />}
+
+      {isDesigner && <PeopleSwitchOver />}
+
       {/*
         Directories are administrative: each holds a connection string or an
         endpoint token, so the list alone says where they live. The server
         refuses a non-admin either way; hiding it is so nobody is shown a
         control that will only ever say no.
       */}
-      {isDesigner && <PeopleSwitchOver />}
-
       {isAdmin && <ParticipantSources />}
 
       <Modal
@@ -449,6 +467,7 @@ export function ParticipantList() {
 
       <ParticipantActivation person={activatingPerson} onClose={() => setActivating(null)} />
       <ParticipantTeams person={teamsPerson} onClose={() => setTeamsFor(null)} />
+      <ParticipantFields person={fieldsPerson} onClose={() => setFieldsFor(null)} />
       <ParticipantDevices person={devicesOf} onClose={() => setDevicesOf(null)} />
 
       <PeopleImportWizard
