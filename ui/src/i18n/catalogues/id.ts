@@ -244,7 +244,7 @@ const id: Catalogue = {
   'page.audit.title': 'Log audit',
   'page.audit.subtitle': 'Siapa melakukan apa di organisasi ini, yang terbaru lebih dulu.',
   'page.upgrades.title': 'Pembaruan',
-  'page.upgrades.subtitle': 'Rilis Metis yang baru, diperiksa setiap enam jam di github.com/gsoultan/metis. Hanya administrator semua organisasi yang melihat halaman ini.',
+  'page.upgrades.subtitle': 'Rilis Metis yang baru, diperiksa setiap enam jam di github.com/gsoultan/metis-server. Hanya administrator semua organisasi yang melihat halaman ini.',
   'page.profile.title': 'Profil Pengguna',
   'page.profile.subtitle': 'Kelola informasi pribadi dan pengaturan akun Anda.',
   'page.settings.title': 'Pengaturan Aplikasi',

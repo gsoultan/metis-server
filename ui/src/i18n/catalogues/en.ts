@@ -286,7 +286,7 @@ const en: Catalogue = {
   'page.audit.title': 'Audit log',
   'page.audit.subtitle': 'Who did what across this organization, newest first.',
   'page.upgrades.title': 'Upgrades',
-  'page.upgrades.subtitle': 'New releases of Metis, checked every six hours against github.com/gsoultan/metis. Only administrators of every organization see this page.',
+  'page.upgrades.subtitle': 'New releases of Metis, checked every six hours against github.com/gsoultan/metis-server. Only administrators of every organization see this page.',
   'page.profile.title': 'User Profile',
   'page.profile.subtitle': 'Manage your personal information and account settings.',
   'page.settings.title': 'Application Settings',

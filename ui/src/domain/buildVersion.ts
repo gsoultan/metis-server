@@ -28,7 +28,7 @@
  * is a property of this source tree, and a fork that changes it changes this
  * line in the same commit that changes its remote.
  */
-const REPOSITORY = 'gsoultan/metis';
+const REPOSITORY = 'gsoultan/metis-server';
 
 /** `v1.4.2`, `v1.4.2-rc.1`, `v2.0.0+build.5`. */
 const RELEASE_TAG = /^v\d+\.\d+\.\d+(?:-[0-9A-Za-z][0-9A-Za-z.]*)?(?:\+[0-9A-Za-z.]+)?$/;
