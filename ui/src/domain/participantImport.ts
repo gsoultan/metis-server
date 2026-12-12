@@ -126,6 +126,26 @@ export interface Participant {
   groups?: string[];
   /** Their value for each of the project's person fields, by the field's key. */
   fields?: Record<string, string>;
+  /** A time they are away, when one is set. Rules that skip people who are away leave them out. */
+  away?: Away;
+}
+
+/** A time somebody is away: on leave, out sick, travelling. */
+export interface Away {
+  /** When it starts, RFC 3339; left out means from now. */
+  from?: string;
+  /** When they are back, RFC 3339. */
+  until: string;
+  note?: string;
+}
+
+/** Whether somebody is away at the moment given. */
+export function awayAt(away: Away | undefined, now: Date = new Date()): boolean {
+  if (!away) return false;
+  const until = Date.parse(away.until);
+  if (Number.isNaN(until) || now.getTime() >= until) return false;
+  const from = away.from ? Date.parse(away.from) : Number.NaN;
+  return Number.isNaN(from) || now.getTime() >= from;
 }
 
 /**

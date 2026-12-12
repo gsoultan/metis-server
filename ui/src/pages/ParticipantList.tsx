@@ -15,7 +15,7 @@ import {
   ThemeIcon,
   Tooltip,
 } from '@mantine/core';
-import { IdCard, KeyRound, Search, Trash2, Upload, UserCheck, UserCircle, UserX, Users, UsersRound } from 'lucide-react';
+import { IdCard, KeyRound, Network, Plane, Search, Trash2, Upload, UserCheck, UserCircle, UserX, Users, UsersRound } from 'lucide-react';
 import { useDebouncedValue } from '@mantine/hooks';
 import { useState } from 'react';
 
@@ -24,6 +24,9 @@ import { NewPasswordInput } from '../components/password/NewPasswordInput';
 import { ParticipantActivation } from '../components/ParticipantActivation';
 import { ParticipantTeams } from '../components/ParticipantTeams';
 import { ParticipantFields } from '../components/ParticipantFields';
+import { ParticipantAway } from '../components/ParticipantAway';
+import { ParticipantChain } from '../components/ParticipantChain';
+import { awayLabel } from '../domain/participantAway';
 import { PersonFields } from '../components/PersonFields';
 import { DeviceCount } from '../components/DeviceCount';
 import { ParticipantDevices } from '../components/ParticipantDevices';
@@ -107,6 +110,10 @@ export function ParticipantList() {
   const [teamsFor, setTeamsFor] = useState<string | null>(null);
   // The person whose details (department, grade…) are being changed.
   const [fieldsFor, setFieldsFor] = useState<string | null>(null);
+  // The person being marked away or back.
+  const [awayFor, setAwayFor] = useState<string | null>(null);
+  // The person whose managers and reports are open.
+  const [chainOf, setChainOf] = useState<string | null>(null);
   const [importOpen, setImportOpen] = useState(false);
 
   const listed: Participant[] = data?.participants ?? [];
@@ -129,6 +136,8 @@ export function ParticipantList() {
   const activatingPerson = listed.find((person) => person.id === activating) ?? null;
   const teamsPerson = listed.find((person) => person.id === teamsFor) ?? null;
   const fieldsPerson = listed.find((person) => person.id === fieldsFor) ?? null;
+  const awayPerson = listed.find((person) => person.id === awayFor) ?? null;
+  const chainPerson = listed.find((person) => person.id === chainOf) ?? null;
 
   if (error) {
     return <ErrorState error={error} action="load the people in this project" onRetry={() => refetch()} />;
@@ -250,6 +259,7 @@ export function ParticipantList() {
                         </Group>
                       </Table.Td>
                       <Table.Td>
+                        <Group gap={4} wrap="nowrap">
                         <Tooltip label={meta.hint} multiline w={260}>
                           <Badge
                             size="sm"
@@ -260,6 +270,14 @@ export function ParticipantList() {
                             {meta.label}
                           </Badge>
                         </Tooltip>
+                        {person.away && (
+                          <Tooltip label={person.away.note || 'Steps that skip people who are away pass them by'}>
+                            <Badge size="sm" variant="light" color="grape" leftSection={<Plane size={10} />}>
+                              {awayLabel(person.away)}
+                            </Badge>
+                          </Tooltip>
+                        )}
+                        </Group>
                       </Table.Td>
                       {isDesigner && (
                         <Table.Td>
@@ -303,6 +321,26 @@ export function ParticipantList() {
                               </ActionIcon>
                             </Tooltip>
                           )}
+                          {isDesigner && (
+                            <Tooltip label="Mark them away for a time, or back">
+                              <ActionIcon
+                                variant="subtle"
+                                aria-label={`Mark ${person.display_name || person.username} away or back`}
+                                onClick={() => setAwayFor(person.id)}
+                              >
+                                <Plane size={16} />
+                              </ActionIcon>
+                            </Tooltip>
+                          )}
+                          <Tooltip label="Who they report to, and who reports to them">
+                            <ActionIcon
+                              variant="subtle"
+                              aria-label={`Show who is above and below ${person.display_name || person.username}`}
+                              onClick={() => setChainOf(person.id)}
+                            >
+                              <Network size={16} />
+                            </ActionIcon>
+                          </Tooltip>
                           {isDesigner && (
                             <Tooltip label={person.active ? 'Stop them signing in and getting work; settle the tasks they hold' : 'Let them sign in and get work again'}>
                               <ActionIcon
@@ -468,6 +506,8 @@ export function ParticipantList() {
       <ParticipantActivation person={activatingPerson} onClose={() => setActivating(null)} />
       <ParticipantTeams person={teamsPerson} onClose={() => setTeamsFor(null)} />
       <ParticipantFields person={fieldsPerson} onClose={() => setFieldsFor(null)} />
+      <ParticipantAway person={awayPerson} onClose={() => setAwayFor(null)} />
+      <ParticipantChain person={chainPerson} onClose={() => setChainOf(null)} />
       <ParticipantDevices person={devicesOf} onClose={() => setDevicesOf(null)} />
 
       <PeopleImportWizard

@@ -3,10 +3,11 @@ import { AlertTriangle } from 'lucide-react';
 import dayjs from 'dayjs';
 import { useMemo, useState } from 'react';
 
+import { outcomeHeadline } from '../domain/personFields';
 import { reasonReady, reasonToSend } from '../domain/taskDelegation';
 import { whyNobodyCanAct } from '../domain/strandedTasks';
 import { useUsers } from '../hooks/useIdentityDirectory';
-import { useStrandedTasks } from '../hooks/useParticipants';
+import { useOfferTaskAgain, useStrandedTasks } from '../hooks/useParticipants';
 import { useAssignTask } from '../hooks/useTasks';
 import type { StrandedTask } from '../services/domains/participantService';
 import { useAppStore } from '../store/useAppStore';
@@ -24,6 +25,7 @@ import { ReasonField } from './inbox/ReasonField';
 export function StrandedTasks() {
   const { data: stranded = [], error } = useStrandedTasks();
   const [handing, setHanding] = useState<StrandedTask | null>(null);
+  const [offering, setOffering] = useState<StrandedTask | null>(null);
 
   if (error || stranded.length === 0) return null;
 
@@ -61,7 +63,10 @@ export function StrandedTasks() {
                     <Text size="sm" c="dimmed">{task.since ? dayjs(task.since).fromNow() : ''}</Text>
                   </Table.Td>
                   <Table.Td ta="right">
-                    <Button size="compact-sm" variant="default" onClick={() => setHanding(task)}>Hand over</Button>
+                    <Group gap="xs" justify="flex-end" wrap="nowrap">
+                      <Button size="compact-sm" variant="subtle" onClick={() => setOffering(task)}>Offer again</Button>
+                      <Button size="compact-sm" variant="default" onClick={() => setHanding(task)}>Hand over</Button>
+                    </Group>
                   </Table.Td>
                 </Table.Tr>
               ))}
@@ -70,6 +75,7 @@ export function StrandedTasks() {
         </Table.ScrollContainer>
       </Stack>
       <HandOverDialog task={handing} onClose={() => setHanding(null)} />
+      <OfferAgainDialog task={offering} onClose={() => setOffering(null)} />
     </Card>
   );
 }
@@ -126,6 +132,58 @@ function HandOverDialog({ task, onClose }: { task: StrandedTask | null; onClose:
               Hand over
             </Button>
           </Group>
+        </Stack>
+      )}
+    </Modal>
+  );
+}
+
+/**
+ * Offers a stranded task to whoever its step's rules find now, as if it were
+ * new. A step with no rules puts it back on offer to its teams instead. The
+ * reason is always asked, as for a hand-over.
+ */
+function OfferAgainDialog({ task, onClose }: { task: StrandedTask | null; onClose: () => void }) {
+  const offer = useOfferTaskAgain();
+  const [reason, setReason] = useState('');
+
+  const close = () => {
+    setReason('');
+    offer.reset();
+    onClose();
+  };
+
+  return (
+    <Modal opened={!!task} onClose={close} title={<Text fw={700}>Offer {task?.name} again</Text>} radius="md">
+      {task && (
+        <Stack>
+          {offer.data ? (
+            <>
+              <Text size="sm" fw={500}>{outcomeHeadline(offer.data)}.</Text>
+              {offer.data.rule && <Text size="xs" c="dimmed">{offer.data.rule}</Text>}
+              <Group justify="flex-end" mt="md">
+                <Button onClick={close}>Done</Button>
+              </Group>
+            </>
+          ) : (
+            <>
+              <Text size="sm" c="dimmed">
+                It goes to whoever its step's rules find now, the way it would if it had just arrived. A step with no
+                rules puts it back on offer to its teams.
+              </Text>
+              <ReasonField value={reason} onChange={setReason} />
+              <Group justify="flex-end" mt="md">
+                <Button variant="default" onClick={close}>Cancel</Button>
+                <Button
+                  disabled={!reasonReady('required', reason)}
+                  loading={offer.isPending}
+                  onClick={() => offer.mutate({ id: task.task_id, reason: reasonToSend('required', reason) ?? '' })}
+                >
+                  Offer again
+                </Button>
+              </Group>
+            </>
+          )}
         </Stack>
       )}
     </Modal>

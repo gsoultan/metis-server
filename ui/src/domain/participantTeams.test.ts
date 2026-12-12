@@ -1,6 +1,6 @@
-import { describe, expect, test } from 'bun:test';
+import { describe, expect, it, test } from 'bun:test';
 
-import { newTeams, teamsChanged, teamsSavedMessage, teamsToSave } from './participantTeams';
+import { newTeams, teamsChanged, teamsLeft, teamsSavedMessage, teamsToSave, teamWorkMessage } from './participantTeams';
 
 describe('teamsToSave', () => {
   test('trims, drops blanks and repeats, and sorts', () => {
@@ -30,5 +30,18 @@ describe('teamsSavedMessage', () => {
       'Rina is in finance, night-shift. 1 new team was created.',
     );
     expect(teamsSavedMessage('Rina', [], 0)).toBe('Rina is in no team now.');
+  });
+});
+
+describe('leaving a team', () => {
+  it('names the teams left out, whatever their case', () => {
+    expect(teamsLeft(['HR', 'Finance', 'Ops'], ['finance'])).toEqual(['HR', 'Ops']);
+    expect(teamsLeft(['HR'], ['HR', 'Ops'])).toEqual([]);
+  });
+
+  it('says what moved', () => {
+    expect(teamWorkMessage(undefined)).toBe('');
+    expect(teamWorkMessage({ moved: 1 })).toBe('1 task moved.');
+    expect(teamWorkMessage({ moved: 2, kept: [{}] })).toBe('2 tasks moved. 1 could not move and stays with them.');
   });
 });

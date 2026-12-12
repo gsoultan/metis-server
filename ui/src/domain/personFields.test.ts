@@ -4,6 +4,13 @@ import {
   changedValues,
   conditionProblem,
   describeMatch,
+  describeWhen,
+  matchWarnings,
+  outcomeHeadline,
+  parseNumber,
+  requestProblem,
+  ruleListOf,
+  withRules,
   fieldProblem,
   keyFromLabel,
   opsFor,
@@ -117,5 +124,64 @@ describe("saving a person's details", () => {
   it('sends only what changed, with an emptied value cleared', () => {
     expect(changedValues({ department: 'Finance', grade: 'Staff' }, { department: 'Finance', grade: '', location: ' Jakarta ' }))
       .toEqual({ grade: '', location: 'Jakarta' });
+  });
+});
+
+describe('rules in order', () => {
+  const fields: PersonField[] = [
+    { key: 'department', label: 'Department', kind: 'text' },
+    { key: 'grade', label: 'Grade', kind: 'choice', options: ['Staff', 'Manager'] },
+    { key: 'limit', label: 'Spending limit', kind: 'number' },
+    { key: 'reports_to', label: 'Reports to', kind: 'person' },
+  ];
+
+  it('reads a step written with one list of conditions as one rule', () => {
+    const where = [{ field: 'grade', op: 'is' as const, value: 'Manager' }];
+    expect(ruleListOf({ where })).toEqual([{ where }]);
+    expect(ruleListOf({ where, rules: [{ name: 'x', where: [] }] })).toEqual([{ name: 'x', where: [] }]);
+    expect(withRules({ where, team: 'HR' }, [{ where }])).toEqual({ where: [], team: 'HR', rules: [{ where }] });
+  });
+
+  it('reads numbers with separators, and refuses ranges upside down', () => {
+    expect(parseNumber('100,000,000')).toBe(100000000);
+    expect(parseNumber('1 500')).toBe(1500);
+    expect(parseNumber('lots')).toBeUndefined();
+    expect(conditionProblem({ field: 'limit', op: 'between', value: '10', to: '5' }, fields)).toBe(
+      'The upper number is below the lower one.',
+    );
+    expect(conditionProblem({ field: 'limit', op: 'above', value: '1,000' }, fields)).toBeNull();
+    expect(opsFor('number')).toContain('between');
+  });
+
+  it('goes up only a field that names a person', () => {
+    expect(
+      conditionProblem({ field: 'username', op: 'same_as_starter', starter_field: 'reports_to', levels: 2 }, fields),
+    ).toBeNull();
+    expect(conditionProblem({ field: 'department', op: 'same_as_starter', levels: 2 }, fields)).not.toBeNull();
+  });
+
+  it('checks a condition on the request', () => {
+    expect(requestProblem({ variable: 'amount', op: 'above', value: '1000' }, fields)).toBeNull();
+    expect(requestProblem({ op: 'is', value: 'x' }, fields)).not.toBeNull();
+    expect(requestProblem({ variable: '1x', op: 'is', value: 'x' }, fields)).not.toBeNull();
+    expect(describeWhen([{ variable: 'amount', op: 'above', value: '1000' }], fields)).toBe('amount is above 1000');
+    expect(describeWhen([{ starter: 'grade', op: 'is', value: 'Staff' }], fields)).toBe("the starter's Grade is Staff");
+    expect(describeWhen(undefined, fields)).toBe('Every request');
+  });
+
+  it('warns about a rule that hides the ones after it, and an escalation that cannot happen', () => {
+    const shadowed = matchWarnings({ where: [], team: 'HR', rules: [{ where: [] }, { where: [{ field: 'grade', op: 'is', value: 'Manager' }] }] });
+    expect(shadowed.some((w) => w.startsWith('Rule 1 is for every request'))).toBe(true);
+    const lonely = matchWarnings({ where: [{ field: 'grade', op: 'is', value: 'Manager' }], escalate_after: 'PT8H' });
+    expect(lonely.some((w) => w.includes('needs "the first rule that finds somebody"'))).toBe(true);
+    expect(matchWarnings({ where: [{ field: 'grade', op: 'is', value: 'Manager' }] })).toEqual([]);
+  });
+});
+
+describe('what a match did', () => {
+  it('says who got the task', () => {
+    expect(outcomeHeadline({ usernames: ['ana', 'bo'] })).toBe('Offered to ana, bo');
+    expect(outcomeHeadline({ fallback_group: 'HR' })).toBe('Nobody matched, so HR gets it');
+    expect(outcomeHeadline({})).toBe('Nobody matched, so the operators get it');
   });
 });

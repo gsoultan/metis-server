@@ -39,3 +39,17 @@ export function teamsSavedMessage(name: string, teams: readonly string[], create
   if (created === 0) return list;
   return `${list} ${created} new ${created === 1 ? 'team was' : 'teams were'} created.`;
 }
+
+/** The teams in the old list that the new one leaves out. */
+export function teamsLeft(before: readonly string[], after: readonly string[]): string[] {
+  const kept = new Set(teamsToSave(after).map((name) => name.toLowerCase()));
+  return teamsToSave(before).filter((name) => !kept.has(name.toLowerCase()));
+}
+
+/** What moving the work from the teams left did, in a sentence, or '' when nothing was asked. */
+export function teamWorkMessage(result: { moved: number; kept?: readonly unknown[] } | undefined): string {
+  if (!result) return '';
+  const kept = result.kept?.length ?? 0;
+  const moved = `${result.moved} ${result.moved === 1 ? 'task' : 'tasks'} moved.`;
+  return kept ? `${moved} ${kept} could not move and ${kept === 1 ? 'stays' : 'stay'} with them.` : moved;
+}
