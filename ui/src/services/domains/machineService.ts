@@ -26,7 +26,7 @@ export const machineService = {
     raiseIfRefused(
       await requestJSON<{ err?: string }>(`/machines/${encodeURIComponent(id)}/role`, {
         method: 'POST',
-        body: JSON.stringify({ role }),
+        body: { role },
       }),
     );
   },
@@ -44,7 +44,7 @@ export const machineService = {
     return raiseIfRefused(
       await requestJSON<IssuedMachineJoin & { err?: string }>('/machines/joins', {
         method: 'POST',
-        body: JSON.stringify({ role }),
+        body: { role },
       }),
     );
   },

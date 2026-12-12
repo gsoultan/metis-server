@@ -15,7 +15,7 @@ import { requestJSON } from '../shared/rest';
 
 type Reply = { err?: string };
 
-const post = (body: unknown) => ({ method: 'POST', body: JSON.stringify(body) });
+const post = (body: object) => ({ method: 'POST', body });
 const org = (id: string) => `/platform/organizations/${encodeURIComponent(id)}`;
 
 export const platformService = {
@@ -75,7 +75,7 @@ export const platformService = {
   /** Deletes a suspended organization with no project left; its name has to be typed. */
   async deleteOrganization(id: string, confirmName: string): Promise<void> {
     raiseIfRefused(
-      await requestJSON<Reply>(org(id), { method: 'DELETE', body: JSON.stringify({ confirm_name: confirmName }) }),
+      await requestJSON<Reply>(org(id), { method: 'DELETE', body: { confirm_name: confirmName } }),
     );
   },
 
