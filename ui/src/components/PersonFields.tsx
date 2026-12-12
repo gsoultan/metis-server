@@ -8,6 +8,8 @@ import {
   Modal,
   Select,
   Stack,
+  Switch,
+  TagsInput,
   Table,
   Text,
   Textarea,
@@ -16,18 +18,25 @@ import {
   Tooltip,
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
-import { AlertTriangle, ListChecks, Plus, Trash2 } from 'lucide-react';
+import { AlertTriangle, ListChecks, Lock, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 
 import {
+  FIELD_VISIBILITY_LABELS,
   fieldProblem,
+  isRestricted,
   keyFromLabel,
   optionsFromText,
   PERSON_FIELD_KIND_LABELS,
   PERSON_FIELD_KINDS,
+  type FieldVisibility,
+  type FieldVisibilityWho,
   type PersonField,
   type PersonFieldKind,
 } from '../domain/personFields';
+import { hasRole } from '../domain/access';
+import { PRIVILEGED_ROLE } from '../domain/roles';
+import { useViewerAccess } from '../hooks/useViewerAccess';
 import { useDeletePersonField, usePersonFields, useSavePersonField } from '../hooks/usePersonFields';
 import { errorMessage } from '../services/shared/errors';
 
@@ -41,6 +50,10 @@ type Draft = {
   kind: PersonFieldKind;
   options: string;
   position: number;
+  who: FieldVisibilityWho;
+  /** The roles that may read the values when who is "roles". */
+  roles: string[];
+  showInMatches: boolean;
 };
 
 const emptyDraft = (position: number): Draft => ({
@@ -51,7 +64,20 @@ const emptyDraft = (position: number): Draft => ({
   kind: 'text',
   options: '',
   position,
+  who: 'everyone',
+  roles: [],
+  showInMatches: false,
 });
+
+/** The visibility a draft asks for, or undefined so the field keeps its own. */
+function visibilityOf(draft: Draft, canSet: boolean): FieldVisibility | undefined {
+  if (!canSet) return undefined;
+  return {
+    who: draft.who,
+    roles: draft.who === 'roles' ? draft.roles.map((role) => role.trim()).filter(Boolean) : [],
+    show_in_matches: draft.showInMatches,
+  };
+}
 
 /**
  * The facts this project keeps about its people: a department, a grade, a unit.
@@ -67,6 +93,9 @@ export function PersonFields() {
   const remove = useDeletePersonField();
   const [draft, setDraft] = useState<Draft | null>(null);
   const [removing, setRemoving] = useState<PersonField | null>(null);
+  // Who may read a field's values is an administrator's choice: a designer
+  // saving a field leaves it as it is.
+  const canSetVisibility = hasRole(useViewerAccess(), PRIVILEGED_ROLE);
 
   const edit = (field: PersonField) =>
     setDraft({
@@ -77,6 +106,9 @@ export function PersonFields() {
       kind: field.kind,
       options: (field.options ?? []).join('\n'),
       position: field.position ?? 0,
+      who: field.visibility?.who ?? 'everyone',
+      roles: field.visibility?.roles ?? [],
+      showInMatches: field.visibility?.show_in_matches ?? false,
     });
 
   const candidate = draft && {
@@ -85,8 +117,14 @@ export function PersonFields() {
     kind: draft.kind,
     options: draft.kind === 'choice' ? optionsFromText(draft.options) : [],
     position: draft.position,
+    visibility: visibilityOf(draft, canSetVisibility),
   };
-  const problem = candidate ? fieldProblem(candidate) : null;
+  const problem = candidate
+    ? (fieldProblem(candidate) ??
+      (candidate.visibility?.who === 'roles' && (candidate.visibility.roles ?? []).length === 0
+        ? 'Name at least one role that may read the values.'
+        : null))
+    : null;
 
   const submit = () => {
     if (!candidate || problem) return;
@@ -153,7 +191,16 @@ export function PersonFields() {
                 <Table.Tr key={field.key}>
                   <Table.Td>
                     <Stack gap={0}>
-                      <Text size="sm" fw={600}>{field.label}</Text>
+                      <Group gap={6} wrap="nowrap">
+                        <Text size="sm" fw={600}>{field.label}</Text>
+                        {isRestricted(field.visibility) && field.visibility?.who && (
+                          <Tooltip label={`Values shown to: ${FIELD_VISIBILITY_LABELS[field.visibility.who]}`}>
+                            <Badge size="xs" variant="light" color="gray" leftSection={<Lock size={10} />}>
+                              Restricted
+                            </Badge>
+                          </Tooltip>
+                        )}
+                      </Group>
                       <Text size="xs" c="dimmed" ff="monospace">{field.key}</Text>
                     </Stack>
                   </Table.Td>
@@ -244,6 +291,38 @@ export function PersonFields() {
                   maxRows={10}
                   value={draft.options}
                   onChange={(event) => setDraft({ ...draft, options: event.currentTarget.value })}
+                />
+              )}
+              {canSetVisibility && (
+                <Select
+                  label="Who can see the values"
+                  description="Rules still use the values. People who may not see them see that a rule used the field, not what it holds."
+                  data={(Object.keys(FIELD_VISIBILITY_LABELS) as FieldVisibilityWho[]).map((who) => ({
+                    value: who,
+                    label: FIELD_VISIBILITY_LABELS[who],
+                  }))}
+                  value={draft.who}
+                  onChange={(who) => who && setDraft({ ...draft, who: who as FieldVisibilityWho })}
+                  allowDeselect={false}
+                  comboboxProps={{ withinPortal: true }}
+                />
+              )}
+              {canSetVisibility && draft.who === 'roles' && (
+                <TagsInput
+                  label="Roles"
+                  description="Press Enter after each."
+                  placeholder="HR"
+                  value={draft.roles}
+                  onChange={(roles) => setDraft({ ...draft, roles })}
+                  splitChars={[',', ';']}
+                  comboboxProps={{ withinPortal: true }}
+                />
+              )}
+              {canSetVisibility && draft.who !== 'everyone' && (
+                <Switch
+                  label="Show the values when saying who a task went to"
+                  checked={draft.showInMatches}
+                  onChange={(event) => setDraft({ ...draft, showInMatches: event.currentTarget.checked })}
                 />
               )}
               {problem && draft.label.trim() !== '' && (

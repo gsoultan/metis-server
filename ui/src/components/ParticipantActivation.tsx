@@ -85,6 +85,11 @@ export function ParticipantActivation({ person, onClose }: { person: Participant
                 <Stack gap="xs" mt="xs">
                   <Radio value="hand_over" label="Hand them to someone" description="They land in that person's inbox." />
                   <Radio
+                    value="offer_again"
+                    label="Offer them again"
+                    description="Each goes to whoever its step's rules find now, the way it would if it were new."
+                  />
+                  <Radio
                     value="release"
                     label="Put them back on offer"
                     description="Whoever the step offers them to can claim them."

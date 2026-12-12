@@ -4,9 +4,9 @@ import { statusMessage } from "../shared/errors";
 import { RequestError, requestJSON } from "../shared/rest";
 import { reportSessionRefused } from "../shared/sessionRefusal";
 import { raiseIfRefused } from "../raise";
-import type { ImportSummary, Participant } from "../../domain/participantImport";
+import type { Away, ImportSummary, Participant } from "../../domain/participantImport";
 import type { ImportCheck } from "../../domain/peopleImportCheck";
-import type { PersonField } from "../../domain/personFields";
+import type { MatchOutcome, PeopleMatch, PersonField } from "../../domain/personFields";
 import type { PersonDevice } from "./peopleService";
 
 interface ListParticipantsResponse {
@@ -177,13 +177,66 @@ export const participantService = {
    * Makes a person's teams exactly the ones named. Teams left out are left;
    * teams the project does not have yet are created.
    */
-  async setParticipantTeams(projectId: string, id: string, teams: string[], signal?: AbortSignal) {
-    const response = await requestJSON<{ groups?: string[]; created?: number; err?: string }>(
+  async setParticipantTeams(projectId: string, id: string, teams: string[], signal?: AbortSignal, work?: HeldWork) {
+    const response = await requestJSON<{ groups?: string[]; created?: number; team_work?: ActivationResult; err?: string }>(
       `/participants/${encodeURIComponent(id)}/groups?project_id=${encodeURIComponent(projectId)}`,
-      { method: "PUT", body: { groups: teams }, signal },
+      { method: "PUT", body: work && work.do !== "keep" ? { groups: teams, work } : { groups: teams }, signal },
     );
     raiseIfRefused(response);
-    return { groups: response.groups ?? [], created: response.created ?? 0 };
+    return { groups: response.groups ?? [], created: response.created ?? 0, teamWork: response.team_work };
+  },
+
+  /** Marks a person away until a time, or back with away null. Their tasks stay where they are. */
+  async setParticipantAway(projectId: string, id: string, away: Away | null, signal?: AbortSignal) {
+    const response = await requestJSON<{ err?: string }>(
+      `/participants/${encodeURIComponent(id)}/away?project_id=${encodeURIComponent(projectId)}`,
+      { method: "PUT", body: { away }, signal },
+    );
+    raiseIfRefused(response);
+  },
+
+  /** The people above a person, by a field that names a person, to the top. */
+  async listManagers(projectId: string, id: string, field = "reports_to", signal?: AbortSignal): Promise<PeopleChain> {
+    const response = await requestJSON<PeopleChain & { err?: string }>(
+      `/participants/${encodeURIComponent(id)}/managers?project_id=${encodeURIComponent(projectId)}&field=${encodeURIComponent(field)}`,
+      { signal },
+    );
+    raiseIfRefused(response);
+    return { field: response.field ?? field, people: response.people ?? [], ends: response.ends };
+  },
+
+  /** The people below a person: one level, or every level with depth "all". */
+  async listReports(projectId: string, id: string, depth: number | "all" = 1, field = "reports_to", signal?: AbortSignal): Promise<PeopleChain> {
+    const response = await requestJSON<PeopleChain & { err?: string }>(
+      `/participants/${encodeURIComponent(id)}/reports?project_id=${encodeURIComponent(projectId)}&field=${encodeURIComponent(field)}&depth=${depth}`,
+      { signal },
+    );
+    raiseIfRefused(response);
+    return { field: response.field ?? field, people: response.people ?? [], ends: response.ends };
+  },
+
+  /** Who a step's rules would offer it to for a request by starter with variables. Nothing is offered. */
+  async previewPeopleMatch(
+    projectId: string,
+    match: PeopleMatch,
+    starter: string,
+    variables: Record<string, unknown>,
+    signal?: AbortSignal,
+  ): Promise<MatchOutcome> {
+    const response = await requestJSON<{ outcome?: MatchOutcome; err?: string }>(
+      `/people-match/preview?project_id=${encodeURIComponent(projectId)}`,
+      { method: "POST", body: { match, starter, variables }, signal },
+    );
+    return raiseIfRefused(response).outcome ?? {};
+  },
+
+  /** Offers an open task to whoever its step's rules find now. Anybody but its holder gives a reason. */
+  async offerTaskAgain(taskId: string, reason: string, signal?: AbortSignal): Promise<MatchOutcome> {
+    const response = await requestJSON<{ outcome?: MatchOutcome; err?: string }>(
+      `/tasks/${encodeURIComponent(taskId)}/offer-again`,
+      { method: "POST", body: { reason }, signal },
+    );
+    return raiseIfRefused(response).outcome ?? {};
   },
 
   /** The facts this project keeps about its people, in the order they are shown. */
@@ -202,7 +255,15 @@ export const participantService = {
       `/person-fields/${encodeURIComponent(field.key)}?project_id=${encodeURIComponent(projectId)}`,
       {
         method: "PUT",
-        body: { label: field.label, kind: field.kind, options: field.options ?? [], position: field.position ?? 0 },
+        // Visibility only when it is being changed: left out, the field keeps
+        // its own, and only an administrator may change it.
+        body: {
+          label: field.label,
+          kind: field.kind,
+          options: field.options ?? [],
+          position: field.position ?? 0,
+          ...(field.visibility ? { visibility: field.visibility } : {}),
+        },
         signal,
       },
     );
@@ -366,8 +427,11 @@ export interface DirectoryGapImport {
 
 /** What deactivating somebody does with the tasks they hold. */
 export interface HeldWork {
-  /** keep: leave them (listed as stuck); release: back on offer; hand_over: to one account. */
-  do: "keep" | "release" | "hand_over";
+  /**
+   * keep: leave them (listed as stuck); release: back on offer; hand_over: to
+   * one account; offer_again: to whoever each step's rules find now.
+   */
+  do: "keep" | "release" | "hand_over" | "offer_again";
   to?: string;
   reason?: string;
 }
@@ -384,4 +448,21 @@ export interface HeldTask {
 export interface ActivationResult {
   moved: number;
   kept?: (HeldTask & { why?: string })[];
+}
+
+/** One person in a reporting chain. */
+export interface ChainPerson {
+  username: string;
+  display_name?: string;
+  /** 1 is the direct manager, or a direct report. */
+  level: number;
+  active: boolean;
+}
+
+/** The people above or below somebody. */
+export interface PeopleChain {
+  field: string;
+  people: ChainPerson[];
+  /** Why the chain stops short, when it does. */
+  ends?: string;
 }
