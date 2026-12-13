@@ -210,8 +210,8 @@ github.com/grpc-ecosystem/grpc-gateway/v2 v2.34.0 h1:vzlTzzi4tHLa/JQdIE5LeXw6SEX
 github.com/grpc-ecosystem/grpc-gateway/v2 v2.34.0/go.mod h1:FHXQZnW5pA0txiMr3jApv9uNJzZ+7mYZd+u+PPenCFU=
 github.com/gsoultan/caduceus v0.3.0 h1:2oJG8trQGJ756WplMvST4BJKTyHofJIvS35T/Sep0gg=
 github.com/gsoultan/caduceus v0.3.0/go.mod h1:37L3T/0qyCdbQ+9hlocS8/2YC5FK79qAiHJW7f2FPHA=
-github.com/gsoultan/metis v1.0.2 h1:IsOko3pq3/+okWl5wUYjWhaK8o7VnPh9vM2r686bpb4=
-github.com/gsoultan/metis v1.0.2/go.mod h1:lkHBEM5KJYOzxSG/feMYX5lZ+uDgYs00hdXecPMSUbM=
+github.com/gsoultan/metis v1.0.4 h1:W9AYFd0AVu/fjDlnRPrEPjAgjzC0NpKgbSNFTqFALOU=
+github.com/gsoultan/metis v1.0.4/go.mod h1:lkHBEM5KJYOzxSG/feMYX5lZ+uDgYs00hdXecPMSUbM=
 github.com/gsoultan/panmail-sdk v0.1.2 h1:LxGjqvKoXwcFrf0PFRLUs0AO+npj3R3soQR+4ndZRKU=
 github.com/gsoultan/panmail-sdk v0.1.2/go.mod h1:nyPtNdRsP3kg4Vlk+3LJ2r3fBzwj1cahRpHGlcNMEaQ=
 github.com/gsoultan/storm/v2 v2.1.7 h1:p1oA8Kfz2zst5gNJvS6czrvKkEv+JDuMn5AD4PITcoY=
