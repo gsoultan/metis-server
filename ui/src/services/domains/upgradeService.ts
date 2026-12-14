@@ -54,6 +54,8 @@ export interface UpgradeProgress {
   outcome: UpgradeOutcome;
   step: string;
   detail?: string;
+  /** The error behind a refusal, as the upgrade service's journal has it; detail says it in words. */
+  cause?: string;
   backup?: string;
   started_at: string;
   updated_at: string;

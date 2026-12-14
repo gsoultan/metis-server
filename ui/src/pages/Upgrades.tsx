@@ -218,7 +218,7 @@ function NewestRelease({ status }: { status: UpgradeStatus }) {
 const OUTCOME_LABEL: Record<UpgradeProgress['outcome'], string> = {
   running: 'Running',
   done: 'Done',
-  refused: 'Refused',
+  refused: 'Not started',
   rolled_back: 'Rolled back',
   needs_restore: 'Needs a restore',
 };
@@ -234,6 +234,11 @@ function Progress({ status }: { status: UpgradeStatus }) {
     <Alert color={view.color} icon={view.color === 'blue' ? <RefreshCw size={18} /> : <CircleAlert size={18} />} title={view.title}>
       <Stack gap="sm">
         {view.body !== '' && <Text size="sm">{sentence(view.body)}</Text>}
+        {view.cause !== undefined && (
+          <Text size="xs" c="dimmed" ff="monospace" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+            {`Why, as the upgrade service reported it: ${view.cause}`}
+          </Text>
+        )}
         {status.requested === undefined && status.progress !== undefined && steps.length > 0 && (
           <Timeline active={steps.length - 1} bulletSize={14} lineWidth={2}>
             {steps.map((step) => (
@@ -250,7 +255,7 @@ function Progress({ status }: { status: UpgradeStatus }) {
           <Text size="xs" c="dimmed">
             {OUTCOME_LABEL[status.progress.outcome]}
             {status.progress.requested_by !== undefined && status.progress.requested_by !== ''
-              ? ` · asked for by ${status.progress.requested_by}`
+              ? ` · requested by ${status.progress.requested_by}`
               : ''}
           </Text>
         )}
