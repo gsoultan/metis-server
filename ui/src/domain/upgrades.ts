@@ -63,6 +63,11 @@ export interface ProgressView {
   color: 'blue' | 'green' | 'orange' | 'red';
   title: string;
   body: string;
+  /**
+   * What the upgrade service reported, word for word, when the upgrade did not
+   * finish: the error behind the words in body, such as pg_dump's own message.
+   */
+  cause?: string;
 }
 
 /**
@@ -82,6 +87,7 @@ export function progressView(status: UpgradeStatus): ProgressView | null {
     return null;
   }
   const detail = progress.detail ?? '';
+  const cause = progress.cause !== undefined && progress.cause.trim() !== '' ? { cause: progress.cause.trim() } : {};
   switch (progress.outcome) {
     case 'running':
       return {
@@ -98,18 +104,21 @@ export function progressView(status: UpgradeStatus): ProgressView | null {
         color: 'orange',
         title: `The upgrade to ${progress.to} did not start`,
         body: `Nothing on this host was changed. ${detail}`.trim(),
+        ...cause,
       };
     case 'rolled_back':
       return {
         color: 'orange',
         title: `${progress.to} did not come up, so ${progress.from} is serving again`,
         body: `No migration had run. ${detail}`.trim(),
+        ...cause,
       };
     case 'needs_restore':
       return {
         color: 'red',
         title: `${progress.to} did not come up after migrating the database`,
         body: `Metis was stopped there, because ${progress.from} cannot read the newer schema. Restore ${progress.backup ?? 'the backup taken before the upgrade'} and reinstall ${progress.from}; see docs/upgrading.md. ${detail}`.trim(),
+        ...cause,
       };
   }
 }

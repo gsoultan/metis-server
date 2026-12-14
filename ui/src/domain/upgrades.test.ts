@@ -145,6 +145,28 @@ describe('progressView', () => {
     expect(view?.body).toBe('Nothing on this host was changed. verify v0.9.0: not verified');
   });
 
+  it('repeats what the upgrade service reported when the backup failed', () => {
+    const cause =
+      'back up: the backup did not complete, so nothing was changed\npg_dump: exit status 1: pg_dump: error: aborting because of server version mismatch';
+    const view = progressView(
+      status({
+        progress: {
+          ...progress,
+          outcome: 'refused',
+          detail: 'The database backup did not complete, so the upgrade was not started.',
+          cause,
+        },
+      }),
+    );
+    expect(view?.title).toBe('The upgrade to v0.9.0 did not start');
+    expect(view?.cause).toBe(cause);
+  });
+
+  it('adds nothing when the upgrade service reported no cause', () => {
+    const view = progressView(status({ progress: { ...progress, outcome: 'refused', cause: '  ' } }));
+    expect(view?.cause).toBeUndefined();
+  });
+
   it('names the backup when the database needs a restore', () => {
     const view = progressView(status({ progress: { ...progress, outcome: 'needs_restore', backup: '/var/lib/metis/backups/x.dump' } }));
     expect(view?.color).toBe('red');
