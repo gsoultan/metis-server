@@ -5,7 +5,7 @@ go 1.27.5
 require (
 	github.com/google/uuid v1.6.0
 	github.com/gsoultan/caduceus v0.3.0
-	github.com/gsoultan/metis v1.0.6
+	github.com/gsoultan/metis v1.1.0
 	golang.org/x/crypto v0.61.0
 )
 
