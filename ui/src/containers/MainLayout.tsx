@@ -95,7 +95,7 @@ export function MainLayout({ children }: MainLayoutProps) {
   const isDesigner = location.pathname.includes('/designer');
   const worksWithoutProject =
     location.pathname === '/' ||
-    ['/projects', '/organizations', '/users', '/groups', '/audit', '/settings', '/profile', '/upgrades', '/environments', '/servers', '/platform'].some((path) =>
+    ['/projects', '/organization/', '/organizations', '/users', '/groups', '/audit', '/settings', '/profile', '/upgrades', '/environments', '/servers', '/platform'].some((path) =>
       location.pathname.includes(path),
     );
 

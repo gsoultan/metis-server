@@ -1,0 +1,87 @@
+/*
+ * The org chart: each group a box, its groups in a row below it, joined by
+ * lines. The lines are borders on the boxes' wrappers, so the chart needs no
+ * drawing library and scrolls sideways when it is wider than the page.
+ */
+.chart {
+  overflow-x: auto;
+  padding: var(--mantine-spacing-md);
+}
+
+.level {
+  display: flex;
+  justify-content: center;
+  gap: var(--mantine-spacing-md);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.node {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.children {
+  position: relative;
+  padding-top: var(--mantine-spacing-lg);
+}
+
+/* The line down from a box to the row of its groups. */
+.children::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 50%;
+  height: var(--mantine-spacing-lg);
+  border-left: 1px solid var(--mantine-color-default-border);
+}
+
+.children > .level > .node {
+  padding-top: var(--mantine-spacing-lg);
+}
+
+/* The line up from each box in a row, and the line across the row. */
+.children > .level > .node::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 50%;
+  height: var(--mantine-spacing-lg);
+  border-left: 1px solid var(--mantine-color-default-border);
+}
+
+.children > .level > .node::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: calc(var(--mantine-spacing-md) / -2);
+  right: calc(var(--mantine-spacing-md) / -2);
+  border-top: 1px solid var(--mantine-color-default-border);
+}
+
+.children > .level > .node:first-child::after {
+  left: 50%;
+}
+
+.children > .level > .node:last-child::after {
+  right: 50%;
+}
+
+.children > .level > .node:only-child::after {
+  display: none;
+}
+
+.box {
+  min-width: 160px;
+  max-width: 220px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.box:hover,
+.box:focus-visible {
+  border-color: var(--mantine-color-indigo-5);
+}

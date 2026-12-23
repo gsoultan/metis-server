@@ -5,6 +5,7 @@
 import {
   Activity,
   Archive,
+  Building,
   Building2,
   PackageCheck,
   Contact,
@@ -13,6 +14,7 @@ import {
   LayoutGrid,
   Network,
   Play,
+  Share2,
   ShieldCheck,
   Table2,
   TerminalSquare,
@@ -69,6 +71,16 @@ export const sections: NavSection[] = [
       // The people processes assign work to, apart from the accounts that run
       // the platform, which sit under Administration.
       { icon: Contact, label: 'nav.people', to: '/people', hint: 'Who this project can assign work to' },
+    ],
+  },
+  {
+    // One record per person for the whole organization, in its groups, which
+    // every project of the organization names from.
+    label: 'nav.sectionOrganization',
+    items: [
+      { icon: Building, label: 'nav.organizationPeople', to: '/organization/people', hint: 'Everyone in this organization, shared by every project' },
+      { icon: Network, label: 'nav.organizationGroups', to: '/organization/groups', hint: 'Divisions, departments and teams, as a list or a chart' },
+      { icon: Share2, label: 'nav.organizationSharing', to: '/organization/sharing', hint: 'People shared with other organizations' },
     ],
   },
   {
