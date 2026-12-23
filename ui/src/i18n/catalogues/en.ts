@@ -33,7 +33,7 @@ const en: Catalogue = {
   'nav.upgrades': 'Upgrades',
   'nav.sectionWork': 'Work',
   'nav.sectionOrganization': 'Organization',
-  'nav.organizationPeople': 'People',
+  'nav.organizationPeople': 'All people',
   'nav.organizationGroups': 'Groups and chart',
   'nav.organizationSharing': 'Sharing',
   'nav.sectionBuild': 'Build',

@@ -32,7 +32,7 @@ const id: Catalogue = {
   'nav.upgrades': 'Pembaruan',
   'nav.sectionWork': 'Pekerjaan',
   'nav.sectionOrganization': 'Organisasi',
-  'nav.organizationPeople': 'Orang',
+  'nav.organizationPeople': 'Semua orang',
   'nav.organizationGroups': 'Grup dan bagan',
   'nav.organizationSharing': 'Berbagi',
   'nav.sectionBuild': 'Bangun',
