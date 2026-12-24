@@ -544,6 +544,8 @@ const id: Catalogue = {
   'people.inbox.title': 'Tugas Anda',
   'people.inbox.signedInAs': 'Masuk sebagai {name}',
   'people.inbox.signOut': 'Keluar',
+  'people.inbox.project': 'Proyek',
+  'people.inbox.projectOption': '{project} · {organization} ({open} menunggu)',
   'people.inbox.loading': 'Memuat tugas Anda',
   'people.inbox.loadFailed': 'Tugas Anda tidak dapat dimuat.',
   'people.inbox.empty': 'Saat ini tidak ada yang perlu Anda kerjakan.',

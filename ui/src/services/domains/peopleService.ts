@@ -26,6 +26,15 @@ export interface PersonTask {
   created_at?: string;
 }
 
+/** A project that can give the person work, and how many of its tasks wait for them. */
+export interface PersonProject {
+  id: string;
+  name: string;
+  organization: { id: string; name: string };
+  home?: boolean;
+  open: number;
+}
+
 /** A People session: the token, until when it is good, and whose it is. */
 export interface PeopleSession {
   token: string;
@@ -76,9 +85,26 @@ export const peopleService = {
     return { token: data.token, expires_at: data.expires_at ?? "", person: data.person };
   },
 
-  async listTasks(token: string, signal?: AbortSignal): Promise<PersonTask[]> {
-    const data = raiseIfRefused(await asPerson<{ tasks?: PersonTask[]; err?: string }>(token, "/people/tasks", { signal }));
+  /** The tasks given or offered to the person in one project; the home project when none is named. */
+  async listTasks(token: string, signal?: AbortSignal, projectId?: string): Promise<PersonTask[]> {
+    const path = projectId ? `/people/tasks?project_id=${encodeURIComponent(projectId)}` : "/people/tasks";
+    const data = raiseIfRefused(await asPerson<{ tasks?: PersonTask[]; err?: string }>(token, path, { signal }));
     return data.tasks ?? [];
+  },
+
+  /**
+   * Every project that can give the person work, home first, with how many
+   * tasks wait in each. An engine without the route answers 404, which reads
+   * as the home project alone.
+   */
+  async listProjects(token: string, signal?: AbortSignal): Promise<PersonProject[]> {
+    try {
+      const data = raiseIfRefused(await asPerson<{ projects?: PersonProject[]; err?: string }>(token, "/people/projects", { signal }));
+      return data.projects ?? [];
+    } catch (failure) {
+      if (failure instanceof RequestError && failure.status === 404) return [];
+      throw failure;
+    }
   },
 
   async getTask(token: string, id: string, signal?: AbortSignal): Promise<PersonTask> {

@@ -590,6 +590,8 @@ const en: Catalogue = {
   'people.inbox.title': 'Your tasks',
   'people.inbox.signedInAs': 'Signed in as {name}',
   'people.inbox.signOut': 'Sign out',
+  'people.inbox.project': 'Project',
+  'people.inbox.projectOption': '{project} · {organization} ({open} waiting)',
   'people.inbox.loading': 'Loading your tasks',
   'people.inbox.loadFailed': 'Your tasks could not be loaded.',
   'people.inbox.empty': 'There is nothing for you to do right now.',
