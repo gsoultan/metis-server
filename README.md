@@ -159,9 +159,12 @@ client := metis.NewClient("https://metis.example.com", metis.WithToken(key)) // 
 A program does not sign in with a person's password, which needs a code from
 an authenticator app. It uses its organization's integration API key
 (`mik_…`), which acts there with the roles it was given and is never asked for
-a code. An administrator of the organization makes one with
+a code. An administrator of the organization makes one in the web app, under
+**Organizations → (the organization) → API keys**, choosing its roles and when
+it expires (30 days, 90 days, a year, or never), or with
 `POST /api/v1/integration-keys`, naming the organization in
-`X-Organization-ID`; the key is shown once, and only its hash is kept. A key
+`X-Organization-ID`. The key is shown once, and only its hash is kept. The same
+tab lists each key's roles, expiry and last use, and revokes it. A key
 never carries the administrator role, and cannot reach the organization's
 users, settings or keys.
 
