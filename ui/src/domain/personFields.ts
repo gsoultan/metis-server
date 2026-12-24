@@ -129,6 +129,10 @@ export const MATCH_OPS = [
   'below',
   'between',
   'from_variable',
+  'in',
+  'in_or_inside',
+  'head_of',
+  'head_of_starters',
 ] as const;
 export type MatchOp = (typeof MATCH_OPS)[number];
 
@@ -144,6 +148,10 @@ export const MATCH_OP_LABELS: Record<MatchOp, string> = {
   below: 'is below',
   between: 'is between',
   from_variable: 'is the value of',
+  in: 'is in',
+  in_or_inside: 'is in or inside',
+  head_of: 'heads',
+  head_of_starters: "heads the starter's unit",
 };
 
 export type StarterDetails = 'at_start' | 'now';
@@ -372,10 +380,19 @@ export function requestProblem(condition: RequestCondition, fields: readonly Per
 /** The rule in a sentence, for the step's summary. */
 export function describeMatch(match: PeopleMatch, fields: readonly PersonField[]): string {
   const labelOf = (key: string) =>
-    key === MATCH_USERNAME ? 'username' : fields.find((field) => field.key === key)?.label ?? key;
+    key === MATCH_USERNAME ? 'username' : fields.find((field) => field.key === key)?.label ?? BUILTIN_LABELS[key] ?? key;
   const parts = match.where.map((condition) => {
     const label = labelOf(condition.field);
+    const units = [...(condition.values ?? []), ...(condition.value ? [condition.value] : [])].join(' or ') || '…';
     switch (condition.op) {
+      case 'in':
+        return `in ${units}`;
+      case 'in_or_inside':
+        return `in ${units}, or a unit inside`;
+      case 'head_of':
+        return `head of ${condition.value || '…'}`;
+      case 'head_of_starters':
+        return "the head of the starter's unit";
       case 'is':
         return `${label} is ${condition.value ?? '…'}`;
       case 'one_of':
@@ -383,6 +400,9 @@ export function describeMatch(match: PeopleMatch, fields: readonly PersonField[]
       case 'at_least':
         return `${label} is at least ${condition.value ?? '…'}`;
       case 'same_as_starter':
+        if (condition.field === MATCH_USERNAME && condition.starter_field === 'reports_to') {
+          return (condition.levels ?? 1) > 1 ? `the starter's manager, ${condition.levels} levels up` : "the starter's manager";
+        }
         return condition.starter_field && condition.starter_field !== condition.field
           ? `${label} is the starter's ${labelOf(condition.starter_field)}`
           : `${label} is the starter's`;
@@ -405,6 +425,9 @@ export function describeMatch(match: PeopleMatch, fields: readonly PersonField[]
   });
   return parts.length === 0 ? 'Everybody active in this project' : parts.join(', and ');
 }
+
+/** The names of the details every person has, for a rule's description. */
+const BUILTIN_LABELS: Record<string, string> = { title: 'title', reports_to: 'reports to', roles: 'roles' };
 
 /** A rule's conditions on the person in a sentence. */
 export function describeWhere(where: readonly MatchCondition[], fields: readonly PersonField[], team?: string): string {

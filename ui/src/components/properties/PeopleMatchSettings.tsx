@@ -138,10 +138,26 @@ export function PeopleMatchFields({ match, onChange, fields, fieldsLoading, peop
         </Alert>
       )}
 
+      <MatchOptions match={match} onChange={onChange} teams={teams} />
+    </Stack>
+  );
+}
+
+/**
+ * What a rule does beyond its conditions: whether the starter and earlier
+ * deciders may get it, people away, which of the starter's details count, and
+ * who gets it when nobody matches. Shared by the one list of filters and the
+ * rules editor's summary.
+ */
+export function MatchOptions({ match, onChange, teams }: Pick<PeopleMatchFieldsProps, 'match' | 'onChange' | 'teams'>) {
+  const rules = ruleListOf(match);
+  const pick = match.pick ?? 'first';
+  return (
+    <Stack gap="sm">
       <Select
-        label="Only people in this team"
+        label="Only people in this unit"
         placeholder="Anybody in the project"
-        description="Whatever the rules find, the step goes only to members of this team."
+        description="Whatever the filters find, the step goes only to people in this unit."
         data={teams}
         value={match.team || null}
         onChange={(value) => onChange({ ...match, team: value ?? undefined })}

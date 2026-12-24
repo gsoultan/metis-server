@@ -11,7 +11,7 @@ import { QueryClient } from '@tanstack/react-query';
 import { isValidElement, type ReactElement, type ReactNode } from 'react';
 
 import { appStoreDouble, resetAppStore, setAppState } from '../../testing/appStoreDouble';
-import { labelledControl, visibleText } from '../../testing/markup';
+import { visibleText } from '../../testing/markup';
 import { renderMarkup } from '../../testing/renderMarkup';
 import type { BPMNNodeData } from '../../types/bpmn';
 
@@ -40,22 +40,20 @@ function panel(settings: Record<string, unknown>): string {
   return renderMarkup(<ManualTaskConfig data={step(settings)} onUpdate={() => undefined} />, client);
 }
 
-/** The text from a control's label onwards. */
-function from(html: string, label: string): string {
-  const at = html.indexOf(`>${label}</label>`);
-  return at < 0 ? '' : visibleText(html.slice(at));
-}
-
 describe('who does a manual step', () => {
-  it('can be one person', () => {
-    expect(labelledControl(panel({ assignee: 'dana' }), 'Assign to')?.value).toBe('Dana Scully (dana)');
+  it('can be one person, given it straight away', () => {
+    const text = visibleText(panel({ assignee: 'dana' }));
+
+    expect(text).toContain('Dana Scully (dana)');
+    expect(text).toContain('Saved as the assignee');
   });
 
-  it('can be people or teams, one of whom takes it', () => {
-    const html = panel({ candidateUsers: ['eli'], candidateGroups: ['warehouse'] });
+  it('can be people or units, one of whom takes it', () => {
+    const text = visibleText(panel({ candidateUsers: ['eli'], candidateGroups: ['warehouse'] }));
 
-    expect(from(html, 'These people')).toContain('Eli Ness');
-    expect(from(html, 'Or anyone in these teams')).toContain('warehouse');
+    expect(text).toContain('Eli Ness');
+    expect(text).toContain('warehouse');
+    expect(text).toContain('these people or anyone in these units');
   });
 
   /* Nobody named is not anybody: it is the administrators' and the operators'. */
@@ -71,11 +69,18 @@ describe('who does a manual step', () => {
 function elementsIn(node: ReactNode): ReactElement<Record<string, unknown>>[] {
   if (Array.isArray(node)) return node.flatMap(elementsIn);
   if (!isValidElement<Record<string, unknown>>(node)) return [];
-  return [node, ...elementsIn(node.props.children as ReactNode)];
+  // The panel's own pieces hold no state, so what they draw is read by calling them.
+  const own = typeof node.type === 'function' && OWN_PIECES.has(node.type.name)
+    ? elementsIn((node.type as (props: Record<string, unknown>) => ReactNode)(node.props))
+    : [];
+  return [node, ...own, ...elementsIn(node.props.children as ReactNode)];
 }
 
+/** The pieces of the panel that are read by calling them: they use no hooks. */
+const OWN_PIECES = new Set(['FilterRow', 'FilterValues']);
+
 /** Changes the control a label or an accessible name names, and returns what the panel wrote. */
-async function edit(settings: Record<string, unknown>, name: string, value: unknown): Promise<Partial<BPMNNodeData>[]> {
+async function edit(settings: Record<string, unknown>, name: string, value: unknown, handler = 'onChange'): Promise<Partial<BPMNNodeData>[]> {
   const { AssignmentFields } = await import('./AssignmentSettings');
   const written: Partial<BPMNNodeData>[] = [];
   const fields = AssignmentFields({
@@ -86,35 +91,33 @@ async function edit(settings: Record<string, unknown>, name: string, value: unkn
   });
   const control = elementsIn(fields).find((el) => el.props.label === name || el.props['aria-label'] === name);
   if (!control) throw new Error(`nothing on the panel is named "${name}"`);
-  (control.props.onChange as (changed: unknown) => void)(value);
+  (control.props[handler] as (changed: unknown) => void)(value);
   return written;
 }
 
 describe('editing who does a step', () => {
-  it('gives it to the person chosen', async () => {
-    expect(await edit({}, 'Assign to', 'dana')).toEqual([{ assignee: 'dana' }]);
+  it('gives it straight to the one person chosen', async () => {
+    expect(await edit({ candidateUsers: ['dana'] }, 'Give it straight to them', { currentTarget: { checked: true } }))
+      .toEqual([{ assignee: 'dana', candidateUsers: [], candidateGroups: [] }]);
   });
 
-  it('gives it to nobody when the person is cleared', async () => {
-    expect(await edit({ assignee: 'dana' }, 'Assign to', null)).toEqual([{ assignee: '' }]);
+  it('gives it to nobody when the last filter is removed', async () => {
+    expect(await edit({ assignee: 'dana' }, 'Remove filter 1', undefined, 'onClick'))
+      .toEqual([{ assignee: '', candidateUsers: [], candidateGroups: [] }]);
   });
 
   it('offers it to the people chosen', async () => {
-    expect(await edit({ assignmentMode: 'pool' }, 'These people', ['dana', 'eli']))
-      .toEqual([{ assignmentMode: 'pool', candidateUsers: ['dana', 'eli'] }]);
+    expect(await edit({ candidateUsers: ['dana'] }, 'Values of filter 1', ['dana', 'eli']))
+      .toEqual([{ assignee: '', candidateUsers: ['dana', 'eli'], candidateGroups: [] }]);
   });
 
-  it('offers it to the teams chosen', async () => {
-    expect(await edit({ assignmentMode: 'pool' }, 'Or anyone in these teams', ['warehouse']))
-      .toEqual([{ assignmentMode: 'pool', candidateGroups: ['warehouse'] }]);
+  it('offers it to the units chosen', async () => {
+    expect(await edit({ candidateGroups: ['warehouse'] }, 'Values of filter 1', ['warehouse', 'returns']))
+      .toEqual([{ assignee: '', candidateUsers: [], candidateGroups: ['warehouse', 'returns'] }]);
   });
 
-  it('lets go of the person when it is offered to several instead', async () => {
-    expect(await edit({ assignee: 'dana' }, 'Who is asked', 'pool')).toEqual([{ assignmentMode: 'pool', assignee: '' }]);
-  });
-
-  it('lets go of the people and teams when it is given to one person instead', async () => {
-    expect(await edit({ candidateUsers: ['eli'], candidateGroups: ['warehouse'] }, 'Who is asked', 'direct'))
-      .toEqual([{ assignmentMode: 'direct', candidateUsers: [], candidateGroups: [] }]);
+  it('keeps people and units, either of whom may take it', async () => {
+    expect(await edit({ candidateUsers: ['eli'], candidateGroups: ['warehouse'] }, 'Values of filter 1', ['eli', 'dana']))
+      .toEqual([{ assignee: '', candidateUsers: ['eli', 'dana'], candidateGroups: ['warehouse'] }]);
   });
 });

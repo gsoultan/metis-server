@@ -10,19 +10,23 @@ import {
   Select,
   Stack,
   Table,
+  Tabs,
   Text,
   TextInput,
   ThemeIcon,
   Tooltip,
 } from '@mantine/core';
-import { IdCard, KeyRound, Network, Plane, Search, Trash2, Upload, UserCheck, UserCircle, UserX, Users, UsersRound } from 'lucide-react';
+import { BadgeCheck, Briefcase, FolderTree, IdCard, KeyRound, ListChecks, Network, Plane, Search, Trash2, Upload, UserCheck, UserCircle, UserX, Users } from 'lucide-react';
 import { useDebouncedValue } from '@mantine/hooks';
 import { useState } from 'react';
 
 import { PageHeader } from '../components/PageHeader';
 import { NewPasswordInput } from '../components/password/NewPasswordInput';
 import { ParticipantActivation } from '../components/ParticipantActivation';
-import { ParticipantTeams } from '../components/ParticipantTeams';
+import { PersonPlaceDialog } from '../components/units/PersonPlaceDialog';
+import { RolesPanel } from '../components/units/RolesPanel';
+import { UnitsPanel } from '../components/units/UnitsPanel';
+import { mainPosition, personName, positionLabel } from '../domain/units';
 import { ParticipantFields } from '../components/ParticipantFields';
 import { ParticipantAway } from '../components/ParticipantAway';
 import { ParticipantChain } from '../components/ParticipantChain';
@@ -53,7 +57,7 @@ import {
 } from '../hooks/useParticipants';
 import { useTranslation } from '../i18n/context';
 
-const COLUMNS = 4;
+const COLUMNS = 5;
 
 const PAGE_SIZES = ['25', '50', '100'];
 
@@ -78,7 +82,10 @@ const STANDING_COLOURS: Record<string, string> = {
  * These are per project: two projects naming an approver "ada" mean two
  * different people.
  */
-export function ParticipantList() {
+/** The tabs of the People page, in the order they are shown. */
+export type PeopleTab = 'people' | 'units' | 'roles' | 'fields';
+
+export function ParticipantList({ tab = 'people', onTab = () => {} }: { tab?: PeopleTab; onTab?: (tab: PeopleTab) => void } = {}) {
   const { t } = useTranslation();
   const access = useViewerAccess();
   const isAdmin = hasRole(access, PRIVILEGED_ROLE);
@@ -106,8 +113,8 @@ export function ParticipantList() {
   const [removing, setRemoving] = useState<string | null>(null);
   // The person being deactivated or activated.
   const [activating, setActivating] = useState<string | null>(null);
-  // The person whose teams are being changed.
-  const [teamsFor, setTeamsFor] = useState<string | null>(null);
+  // The person whose positions and roles are being changed.
+  const [placeFor, setPlaceFor] = useState<string | null>(null);
   // The person whose details (department, grade…) are being changed.
   const [fieldsFor, setFieldsFor] = useState<string | null>(null);
   // The person being marked away or back.
@@ -134,7 +141,7 @@ export function ParticipantList() {
   const removedPerson = listed.find((person) => person.id === removing) ?? null;
   const passwordPerson = listed.find((person) => person.id === passwordFor) ?? null;
   const activatingPerson = listed.find((person) => person.id === activating) ?? null;
-  const teamsPerson = listed.find((person) => person.id === teamsFor) ?? null;
+  const placePerson = listed.find((person) => person.id === placeFor) ?? null;
   const fieldsPerson = listed.find((person) => person.id === fieldsFor) ?? null;
   const awayPerson = listed.find((person) => person.id === awayFor) ?? null;
   const chainPerson = listed.find((person) => person.id === chainOf) ?? null;
@@ -160,6 +167,18 @@ export function ParticipantList() {
         }
       />
 
+      <Tabs value={tab} onChange={(value) => onTab((value as PeopleTab) ?? 'people')} keepMounted={false}>
+        <Tabs.List mb="md">
+          <Tabs.Tab value="people" leftSection={<Users size={16} />}>People</Tabs.Tab>
+          <Tabs.Tab value="units" leftSection={<FolderTree size={16} />}>Units</Tabs.Tab>
+          <Tabs.Tab value="roles" leftSection={<BadgeCheck size={16} />}>Roles</Tabs.Tab>
+          {isDesigner && <Tabs.Tab value="fields" leftSection={<ListChecks size={16} />}>Fields</Tabs.Tab>}
+        </Tabs.List>
+        <Tabs.Panel value="units"><UnitsPanel canChange={isDesigner} /></Tabs.Panel>
+        <Tabs.Panel value="roles"><RolesPanel canChange={isDesigner} /></Tabs.Panel>
+        {isDesigner && <Tabs.Panel value="fields"><PersonFields /></Tabs.Panel>}
+        <Tabs.Panel value="people">
+      <Stack gap="xl">
       {signInAddress && (
         <Card withBorder radius="lg" p="md">
           <Group justify="space-between" wrap="nowrap">
@@ -225,7 +244,8 @@ export function ParticipantList() {
                 <Table.Tr>
                   <Table.Th>Person</Table.Th>
                   <Table.Th>Email</Table.Th>
-                  <Table.Th>Teams</Table.Th>
+                  <Table.Th>Position</Table.Th>
+                  <Table.Th>Roles</Table.Th>
                   <Table.Th>Standing</Table.Th>
                   {isDesigner && <Table.Th>Phones for push</Table.Th>}
                   <Table.Th ta="right">Actions</Table.Th>
@@ -249,12 +269,13 @@ export function ParticipantList() {
                         </Group>
                       </Table.Td>
                       <Table.Td><Text size="sm" c="dimmed">{person.email || '—'}</Text></Table.Td>
+                      <Table.Td><PositionCell person={person} /></Table.Td>
                       <Table.Td>
                         <Group gap={4}>
-                          {(person.groups ?? []).length === 0
+                          {(person.roles ?? []).length === 0
                             ? <Text size="xs" c="dimmed">—</Text>
-                            : (person.groups ?? []).map((team) => (
-                                <Badge key={team} size="sm" variant="light" color="blue">{team}</Badge>
+                            : (person.roles ?? []).map((role) => (
+                                <Badge key={role} size="sm" variant="light" color="blue">{role}</Badge>
                               ))}
                         </Group>
                       </Table.Td>
@@ -300,13 +321,13 @@ export function ParticipantList() {
                             </ActionIcon>
                           </Tooltip>
                           {isDesigner && (
-                            <Tooltip label="Put them in teams or take them out">
+                            <Tooltip label="Their positions in units, and their roles">
                               <ActionIcon
                                 variant="subtle"
-                                aria-label={`Change the teams of ${person.display_name || person.username}`}
-                                onClick={() => setTeamsFor(person.id)}
+                                aria-label={`Change the positions and roles of ${person.display_name || person.username}`}
+                                onClick={() => setPlaceFor(person.id)}
                               >
-                                <UsersRound size={16} />
+                                <Briefcase size={16} />
                               </ActionIcon>
                             </Tooltip>
                           )}
@@ -419,8 +440,6 @@ export function ParticipantList() {
         )}
       </Card>
 
-      {isDesigner && <PersonFields />}
-
       {isDesigner && <PeopleSwitchOver />}
 
       {/*
@@ -430,6 +449,9 @@ export function ParticipantList() {
         control that will only ever say no.
       */}
       {isAdmin && <ParticipantSources />}
+      </Stack>
+        </Tabs.Panel>
+      </Tabs>
 
       <Modal
         opened={removing !== null}
@@ -504,7 +526,7 @@ export function ParticipantList() {
       </Modal>
 
       <ParticipantActivation person={activatingPerson} onClose={() => setActivating(null)} />
-      <ParticipantTeams person={teamsPerson} onClose={() => setTeamsFor(null)} />
+      <PersonPlaceDialog person={placePerson} onClose={() => setPlaceFor(null)} />
       <ParticipantFields person={fieldsPerson} onClose={() => setFieldsFor(null)} />
       <ParticipantAway person={awayPerson} onClose={() => setAwayFor(null)} />
       <ParticipantChain person={chainPerson} onClose={() => setChainOf(null)} />
@@ -516,6 +538,29 @@ export function ParticipantList() {
         allowDatabase={isAdmin || hasRole(access, QUERY_AUTHOR_ROLE)}
         allowKeepInSync={isAdmin}
       />
+    </Stack>
+  );
+}
+
+/**
+ * A person's main position: the title and unit, who they report to, and how
+ * many other positions they hold. Without positions, the teams they are in.
+ */
+function PositionCell({ person }: { person: Participant }) {
+  const main = mainPosition(person.positions);
+  const others = (person.positions ?? []).filter((position) => position.held && position !== main).length;
+  if (!main) {
+    return (person.groups ?? []).length === 0
+      ? <Text size="xs" c="dimmed">—</Text>
+      : <Text size="sm">{(person.groups ?? []).join(', ')}</Text>;
+  }
+  return (
+    <Stack gap={0}>
+      <Group gap={6} wrap="nowrap">
+        <Text size="sm">{positionLabel(main)}</Text>
+        {others > 0 && <Badge size="xs" variant="light" color="gray">+{others} more</Badge>}
+      </Group>
+      {main.reports_to && <Text size="xs" c="dimmed">Reports to {personName(main.reports_to)}</Text>}
     </Stack>
   );
 }

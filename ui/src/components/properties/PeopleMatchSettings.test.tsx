@@ -8,7 +8,7 @@ import { isValidElement, type ReactElement, type ReactNode } from 'react';
 import type { PersonField } from '../../domain/personFields';
 import type { BPMNNodeData } from '../../types/bpmn';
 import { AssignmentFields } from './AssignmentSettings';
-import { PeopleMatchFields } from './PeopleMatchSettings';
+import { MatchOptions } from './PeopleMatchSettings';
 
 const FIELDS: PersonField[] = [
   { key: 'department', label: 'Department', kind: 'text' },
@@ -21,75 +21,98 @@ const step = (settings: Record<string, unknown>) =>
 function elementsIn(node: ReactNode): ReactElement<Record<string, unknown>>[] {
   if (Array.isArray(node)) return node.flatMap(elementsIn);
   if (!isValidElement<Record<string, unknown>>(node)) return [];
-  return [node, ...elementsIn(node.props.children as ReactNode)];
+  // The panel's own pieces hold no state, so what they draw is read by calling them.
+  const own = typeof node.type === 'function' && OWN_PIECES.has(node.type.name)
+    ? elementsIn((node.type as (props: Record<string, unknown>) => ReactNode)(node.props))
+    : [];
+  return [node, ...own, ...elementsIn(node.props.children as ReactNode)];
 }
+
+/** The pieces of the panel that are read by calling them: they use no hooks. */
+const OWN_PIECES = new Set(['FilterRow', 'FilterValues']);
 
 function fieldsFor(settings: Record<string, unknown>, personFields?: PersonField[]) {
   const written: Partial<BPMNNodeData>[] = [];
   const tree = AssignmentFields({
     data: step(settings),
     onUpdate: (change) => written.push(change),
-    people: [{ value: 'dana', label: 'Dana' }],
+    people: [{ value: 'dana', label: 'Dana' }, { value: 'eli', label: 'Eli' }],
     teams: [{ value: 'finance', label: 'finance' }],
     personFields,
   });
   return { tree, written, elements: elementsIn(tree) };
 }
 
-describe('offering a step to the people who match', () => {
-  it('is a way to choose only where the engine reads it', () => {
-    const control = fieldsFor({}, FIELDS).elements.find((el) => el.props['aria-label'] === 'Who is asked');
-    expect((control?.props.data as { value: string }[]).map((option) => option.value)).toContain('match');
+const byName = (elements: ReactElement<Record<string, unknown>>[], name: string) =>
+  elements.find((el) => el.props.label === name || el.props['aria-label'] === name || el.props.children === name);
 
-    const manual = fieldsFor({}).elements.find((el) => el.props['aria-label'] === 'Who is asked');
-    expect((manual?.props.data as { value: string }[]).map((option) => option.value)).not.toContain('match');
+describe('who does a user step, as one list of filters', () => {
+  it('filters by roles and details only where the engine reads them', () => {
+    const user = byName(fieldsFor({ candidateUsers: ['dana'] }, FIELDS).elements, 'What filter 1 tests');
+    expect((user?.props.data as { value: string }[]).map((option) => option.value)).toEqual(['person', 'unit', 'roles', 'field']);
+
+    const manual = byName(fieldsFor({ candidateUsers: ['dana'] }).elements, 'What filter 1 tests');
+    expect((manual?.props.data as { value: string }[]).map((option) => option.value)).toEqual(['person', 'unit']);
   });
 
-  it('starts a rule on the first field, and forgets whoever was named', () => {
-    const { elements, written } = fieldsFor({ assignee: 'dana' }, FIELDS);
-    const control = elements.find((el) => el.props['aria-label'] === 'Who is asked');
-    (control?.props.onChange as (value: string) => void)('match');
+  it('keeps a plain list of people as candidate users, and one person as the assignee when given straight to them', () => {
+    const { elements, written } = fieldsFor({ candidateUsers: ['dana'] }, FIELDS);
+    (byName(elements, 'Give it straight to them')?.props.onChange as (event: unknown) => void)({ currentTarget: { checked: true } });
+    (byName(elements, 'Values of filter 1')?.props.onChange as (values: string[]) => void)(['dana', 'eli']);
+    expect(written).toEqual([
+      { assignee: 'dana', candidateUsers: [], candidateGroups: [], people_match: undefined },
+      { assignee: '', candidateUsers: ['dana', 'eli'], candidateGroups: [], people_match: undefined },
+    ]);
+  });
+
+  it('saves people and a unit together as a rule a person must pass in full', () => {
+    const { elements, written } = fieldsFor({ candidateUsers: ['dana'] }, FIELDS);
+    (byName(elements, 'Add a filter')?.props.onClick as () => void)();
     expect(written).toEqual([
       {
-        assignmentMode: 'match',
         assignee: '',
         candidateUsers: [],
         candidateGroups: [],
+        assignmentMode: 'match',
         people_match: {
-          where: [{ field: 'department', op: 'is' }],
+          where: [
+            { field: 'username', op: 'one_of', values: ['dana'] },
+            { field: 'group', op: 'in', values: [] },
+          ],
           starter_details: 'at_start',
           include_starter: false,
           exclude_deciders: false,
+          rules: undefined,
         },
       },
     ]);
   });
 
-  it('forgets the rule when the step goes back to one person', () => {
-    const rule = { where: [{ field: 'grade', op: 'is', value: 'Manager' }] };
+  it("names the starter's manager from their position, without a field", () => {
+    const rule = { where: [{ field: 'username', op: 'one_of', values: [] }] };
     const { elements, written } = fieldsFor({ people_match: rule }, FIELDS);
-    const control = elements.find((el) => el.props['aria-label'] === 'Who is asked');
-    expect(control?.props.value).toBe('match');
-    (control?.props.onChange as (value: string) => void)('direct');
-    expect(written).toEqual([
-      { assignmentMode: 'direct', candidateUsers: [], candidateGroups: [], people_match: undefined },
+    (byName(elements, 'Test of filter 1')?.props.onChange as (value: string) => void)('starters_manager');
+    expect((written[0].people_match as { where: unknown[] }).where).toEqual([
+      { field: 'username', op: 'same_as_starter', starter_field: 'reports_to' },
     ]);
   });
 
-  it('writes the fallback team and the starter switch into the rule', () => {
+  it('reads an old step offered to people and units as two filters', () => {
+    const { elements } = fieldsFor({ candidateUsers: ['dana'], candidateGroups: ['finance'] }, FIELDS);
+    expect(byName(elements, 'Values of filter 1')?.props.value).toEqual(['dana']);
+    expect(byName(elements, 'Values of filter 2')?.props.value).toEqual(['finance']);
+  });
+
+  it('writes the fallback unit and the starter switch into the rule', () => {
     const changes: unknown[] = [];
-    const tree = PeopleMatchFields({
+    const tree = MatchOptions({
       match: { where: [{ field: 'grade', op: 'at_least', value: 'Supervisor' }] },
       onChange: (next) => changes.push(next),
-      fields: FIELDS,
-      people: [],
       teams: [{ value: 'finance', label: 'finance' }],
     });
     const elements = elementsIn(tree);
-    const fallback = elements.find((el) => el.props.label === 'If nobody matches');
-    (fallback?.props.onChange as (value: string) => void)('finance');
-    const starter = elements.find((el) => el.props.label === 'The starter may get it too');
-    (starter?.props.onChange as (event: unknown) => void)({ currentTarget: { checked: true } });
+    (byName(elements, 'If nobody matches')?.props.onChange as (value: string) => void)('finance');
+    (byName(elements, 'The starter may get it too')?.props.onChange as (event: unknown) => void)({ currentTarget: { checked: true } });
     expect(changes).toEqual([
       { where: [{ field: 'grade', op: 'at_least', value: 'Supervisor' }], fallback_group: 'finance' },
       { where: [{ field: 'grade', op: 'at_least', value: 'Supervisor' }], include_starter: true },

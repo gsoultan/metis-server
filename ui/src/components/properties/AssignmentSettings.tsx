@@ -1,36 +1,40 @@
-import { MultiSelect, SegmentedControl, Select, Stack, type ComboboxItem } from '@mantine/core';
+import { Alert, Button, Group, Stack, Switch, Text, type ComboboxItem } from '@mantine/core';
+import { Plus } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 import { groupOptions, peopleOptions } from '../../domain/assignmentDirectory';
+import { describeWhere, MAX_MATCH_CONDITIONS, type PersonField } from '../../domain/personFields';
 import {
-  newPeopleMatch,
-  PEOPLE_MATCH_PROPERTY,
-  peopleMatchOf,
-  peopleMatchUpdate,
-  type PersonField,
-} from '../../domain/personFields';
+  MATCH_GROUP,
+  namesOnePerson,
+  newFilter,
+  savedAs,
+  whoOf,
+  whoUpdate,
+  withBuiltinFields,
+  type FilterKind,
+} from '../../domain/whoDoesThis';
 import { useParticipantGroups, useParticipants } from '../../hooks/useParticipants';
 import { usePersonFields } from '../../hooks/usePersonFields';
-import { asText, asTextList, type BPMNNodeData } from '../../types/bpmn';
+import { useWorkRoles } from '../../hooks/useUnits';
+import { asText, asTextList } from '../../types/bpmn';
 import type { NodeConfigProps } from '../PropertyPanel';
-import { PeopleMatchFields } from './PeopleMatchSettings';
+import { FilterRow } from './FilterRow';
+import { MatchOptions, PeopleMatchFields } from './PeopleMatchSettings';
 import { PropertySection } from './PropertySection';
+import { RulesEditorButton } from './RulesEditor';
 
 /**
- * Who does a step that asks a person: one person, or people and teams one of
- * whom takes it.
+ * Who does a step that asks a person: one list of filters a person must all
+ * pass.
  *
  * Shared by the user step and the manual step, because the server holds both to
- * one rule — a step that names nobody is only an administrator's or an
- * operator's to take — so both need the same way to name somebody. The manual
- * step had a line of free text instead, which the engine never read.
+ * one rule: a step that names nobody is only an administrator's or an
+ * operator's to take. A manual step can only name people and units, which
+ * BPMN keeps; a user step can filter by anything People knows.
  *
- * Split in two: this part reads the project's People and People groups, and
- * AssignmentFields draws the fields from what it is given.
- *
- * People, not the organization's Users: Users run the platform, and People
- * are who a process gives work to. A name the step already carries that is
- * not in the directory stays listed, marked as such, so it is not lost.
+ * Split in two: this part reads the project's People, units and roles, and
+ * AssignmentFields draws the filters from what it is given.
  */
 export function AssignmentSettings({
   data,
@@ -39,150 +43,144 @@ export function AssignmentSettings({
   allowMatch = false,
 }: Pick<NodeConfigProps, 'data' | 'onUpdate'> & {
   children?: ReactNode;
-  /** Whether the step can be offered to the people whose details match: user steps only, as the engine has it. */
+  /** Whether the step can filter by People's details: user steps only, as the engine has it. */
   allowMatch?: boolean;
 }) {
   const { data: participantsData } = useParticipants();
   const { data: groupsData } = useParticipantGroups();
-  const { data: personFields = [], isLoading: fieldsLoading } = usePersonFields();
+  const { data: personFields = [] } = usePersonFields();
+  const { data: workRoles = [] } = useWorkRoles();
+  const who = whoOf(data, allowMatch);
 
-  const people = peopleOptions(participantsData?.participants ?? [], [
-    asText(data.assignee),
-    ...asTextList(data.candidateUsers),
-  ]);
-  const match = allowMatch ? peopleMatchOf(data[PEOPLE_MATCH_PROPERTY]) : undefined;
-  const teams = groupOptions(groupsData?.groups ?? [], [
+  const people = peopleOptions(
+    participantsData?.participants ?? [],
+    [asText(data.assignee), ...asTextList(data.candidateUsers), ...who.filters.filter((f) => f.field === 'username').flatMap((f) => f.values ?? [])],
+    true,
+  );
+  const units = groupOptions(groupsData?.groups ?? [], [
     ...asTextList(data.candidateGroups),
-    ...(match?.fallback_group ? [match.fallback_group] : []),
+    ...who.filters.filter((f) => f.field === MATCH_GROUP).flatMap((f) => f.values ?? []),
+    ...(who.match?.fallback_group ? [who.match.fallback_group] : []),
   ]);
+  const roles = workRoles.map((role) => ({ value: role.name, label: role.name }));
 
   return (
-    <PropertySection
-      title="Who does this"
-      hint="Give it to one person, or offer it to several and let one take it."
-    >
+    <PropertySection title="Who does this" hint="Filters a person must all pass. One of the people they find takes it.">
       <AssignmentFields
         data={data}
         onUpdate={onUpdate}
         people={people}
-        teams={teams}
+        teams={units}
+        roles={roles}
         personFields={allowMatch ? personFields : undefined}
-        fieldsLoading={fieldsLoading}
       />
       {children}
     </PropertySection>
   );
 }
 
-type AssignmentMode = 'direct' | 'pool' | 'match';
-
-/**
- * How the step names who does it, read from what it names.
- *
- * Derived on every render rather than held in state, so the fields show what
- * the step names even when that changed somewhere else — in expert mode's raw
- * settings, say, where a held choice stayed on "One person" and hid the teams
- * just given to the step.
- */
-function assignmentModeOf(data: BPMNNodeData, allowMatch: boolean): AssignmentMode {
-  if (allowMatch && peopleMatchOf(data[PEOPLE_MATCH_PROPERTY])) return 'match';
-  if (asText(data.assignee)) return 'direct';
-  if (asTextList(data.candidateUsers).length > 0 || asTextList(data.candidateGroups).length > 0) return 'pool';
-  return asText(data.assignmentMode) === 'pool' ? 'pool' : 'direct';
-}
-
 interface AssignmentFieldsProps extends Pick<NodeConfigProps, 'data' | 'onUpdate'> {
-  /** Who the step can be given to, as the pickers list them. */
+  /** Who and which units the step can name, as the pickers list them. */
   people: ComboboxItem[];
   teams: ComboboxItem[];
-  /** The project's person fields, when the step can be offered to the people who match. */
+  roles?: ComboboxItem[];
+  /** The project's person fields, when the step can filter by People's details. */
   personFields?: readonly PersonField[];
-  fieldsLoading?: boolean;
 }
 
 /**
- * The fields themselves. Choosing one way forgets the other, so a step never
- * names a person and a team at once without its author seeing both. Each list
- * says which way it belongs to, so emptying it does not flip the choice back.
+ * The filters themselves, derived from the step's settings on every render
+ * rather than held in state, so they show what the step names even when it
+ * changed somewhere else, such as expert mode's raw settings.
  */
-export function AssignmentFields({ data, onUpdate, people, teams, personFields, fieldsLoading }: AssignmentFieldsProps) {
+export function AssignmentFields({ data, onUpdate, people, teams, roles = [], personFields }: AssignmentFieldsProps) {
   const allowMatch = personFields !== undefined;
-  const mode = assignmentModeOf(data, allowMatch);
-  const match = peopleMatchOf(data[PEOPLE_MATCH_PROPERTY]);
-  // Leaving "People who match" forgets the rule, as the other ways forget each other.
-  const noMatch = allowMatch && match ? peopleMatchUpdate(undefined) : {};
+  const fields = personFields ?? [];
+  const who = whoOf(data, allowMatch);
+  const kinds: FilterKind[] = allowMatch ? ['person', 'unit', 'roles', 'field'] : ['person', 'unit'];
+  const save = (filters = who.filters, direct = who.direct) => onUpdate(whoUpdate(filters, direct, who.match, allowMatch));
+
+  if (who.advanced && who.match) {
+    return (
+      <PeopleMatchFields
+        match={who.match}
+        onChange={(next) => onUpdate({ people_match: next })}
+        fields={withBuiltinFields(fields)}
+        people={people}
+        teams={teams}
+      />
+    );
+  }
+
+  const used = new Set(who.filters.map((filter) => filter.field));
+  const nextKind: FilterKind = !used.has('username') ? 'person' : !used.has(MATCH_GROUP) ? 'unit' : allowMatch ? 'field' : 'person';
 
   return (
-    <>
-      <SegmentedControl
-        aria-label="Who is asked"
-        fullWidth
-        value={mode}
-        onChange={(val) => {
-          if (val === 'direct') {
-            onUpdate({ assignmentMode: 'direct', candidateUsers: [], candidateGroups: [], ...noMatch });
-          } else if (val === 'match') {
-            onUpdate({
-              assignmentMode: 'match',
-              assignee: '',
-              candidateUsers: [],
-              candidateGroups: [],
-              ...peopleMatchUpdate(match ?? newPeopleMatch(personFields ?? [])),
-            });
-          } else {
-            onUpdate({ assignmentMode: 'pool', assignee: '', ...noMatch });
-          }
-        }}
-        data={[
-          { label: 'One person', value: 'direct' },
-          { label: 'Anyone from a group', value: 'pool' },
-          ...(allowMatch ? [{ label: 'People who match', value: 'match' }] : []),
-        ]}
-      />
-
-      {mode === 'match' ? (
-        <PeopleMatchFields
-          match={match ?? newPeopleMatch(personFields ?? [])}
-          onChange={(next) => onUpdate(peopleMatchUpdate(next))}
-          fields={personFields ?? []}
-          fieldsLoading={fieldsLoading}
-          people={people}
-          teams={teams}
-        />
-      ) : mode === 'direct' ? (
-        <Select
-          label="Assign to"
-          placeholder="Choose a person from this project's People"
-          description="It appears in their list and nobody else's."
-          data={people}
-          value={asText(data.assignee)}
-          onChange={(val) => onUpdate({ assignee: val || '' })}
-          searchable
-          clearable
-        />
-      ) : (
-        <Stack gap="sm">
-          <MultiSelect
-            label="These people"
-            placeholder="Anyone in particular"
-            data={people}
-            value={asTextList(data.candidateUsers)}
-            onChange={(val) => onUpdate({ assignmentMode: 'pool', candidateUsers: val })}
-            searchable
-            clearable
-          />
-          <MultiSelect
-            label="Or anyone in these teams"
-            placeholder="e.g. finance"
-            description="It waits in a shared list until one of them takes it."
-            data={teams}
-            value={asTextList(data.candidateGroups)}
-            onChange={(val) => onUpdate({ assignmentMode: 'pool', candidateGroups: val })}
-            searchable
-            clearable
-          />
-        </Stack>
+    <Stack gap="sm">
+      {who.either && (
+        <Alert color="gray" variant="light" p="xs">
+          <Text size="sm">
+            This step is offered to these people or anyone in these units. {allowMatch ? 'Changing a filter makes a person pass both.' : ''}
+          </Text>
+        </Alert>
       )}
-    </>
+
+      {who.filters.map((filter, index) => (
+        <FilterRow
+          key={index}
+          index={index}
+          filter={filter}
+          kinds={kinds}
+          fields={fields}
+          people={people}
+          units={teams}
+          roles={roles}
+          onChange={(next) => save(who.filters.map((current, i) => (i === index ? next : current)))}
+          onRemove={() => save(who.filters.filter((_, i) => i !== index))}
+        />
+      ))}
+
+      <Group justify="space-between">
+        <Button
+          size="compact-xs"
+          variant="light"
+          leftSection={<Plus size={12} />}
+          onClick={() => save([...who.filters, newFilter(nextKind, fields)])}
+          disabled={who.filters.length >= MAX_MATCH_CONDITIONS || (!allowMatch && who.filters.length >= 2)}
+        >
+          Add a filter
+        </Button>
+        {who.filters.length > 1 && (
+          <Text size="xs" c="dimmed">{allowMatch ? 'A person must pass every filter.' : 'Either list may take it.'}</Text>
+        )}
+      </Group>
+
+      {namesOnePerson(who.filters) && (
+        <Switch
+          label="Give it straight to them"
+          description="Off: it waits in their list until they claim it."
+          checked={who.direct}
+          onChange={(event) => save(who.filters, event.currentTarget.checked)}
+        />
+      )}
+
+      <Text size="sm" c="dimmed">
+        {who.match && who.filters.length > 0
+          ? `Offered to: ${describeWhere(who.filters, withBuiltinFields(fields), who.match.team)}.`
+          : savedAs(who.filters, who.direct)}
+      </Text>
+
+      {allowMatch && (
+        <RulesEditorButton
+          match={who.match ?? { where: who.filters }}
+          onChange={(next) => onUpdate({ assignee: '', candidateUsers: [], candidateGroups: [], people_match: next })}
+          fields={withBuiltinFields(fields)}
+          people={people}
+          label="Different people for different requests…"
+        />
+      )}
+
+      {who.match && <MatchOptions match={who.match} onChange={(next) => onUpdate({ people_match: next })} teams={teams} />}
+    </Stack>
   );
 }

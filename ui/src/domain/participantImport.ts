@@ -1,3 +1,5 @@
+import type { PersonPosition } from './units';
+
 /**
  * Importing a directory of participants, from a file, an API or a query.
  *
@@ -128,6 +130,10 @@ export interface Participant {
   fields?: Record<string, string>;
   /** A time they are away, when one is set. Rules that skip people who are away leave them out. */
   away?: Away;
+  /** The positions they hold in the organization's units: a title and a manager in each, one main. */
+  positions?: PersonPosition[];
+  /** The work roles they hold, such as Approver. */
+  roles?: string[];
 }
 
 /** A time somebody is away: on leave, out sick, travelling. */
