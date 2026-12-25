@@ -17,11 +17,12 @@ import {
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { ArrowLeft, Building2, Edit2, FolderGit2, LayoutDashboard, Plus, Settings, Users } from 'lucide-react';
+import { ArrowLeft, Building2, Edit2, FolderGit2, KeyRound, LayoutDashboard, Plus, Settings, Users } from 'lucide-react';
 import { useState } from 'react';
 
 import { AccountDialog } from '../components/access/AccountDialog';
 import { AccountRoleBadges } from '../components/access/AccountRoleBadges';
+import { IntegrationKeys } from '../components/integrationKeys/IntegrationKeys';
 import { EmptyState, ErrorState, TableLoadingState } from '../components/state';
 import { hasRole } from '../domain/access';
 import { organizationInitials, organizationSummary } from '../domain/organizationSummary';
@@ -40,7 +41,7 @@ import { failureMessage } from '../services/shared/errors';
 import type { ApiOrganizationUser } from '../services/types';
 import { useAppStore } from '../store/useAppStore';
 
-type Tab = 'overview' | 'members' | 'projects' | 'settings';
+type Tab = 'overview' | 'members' | 'projects' | 'keys' | 'settings';
 
 /**
  * One organization: what is in it, who is in it, and its settings.
@@ -160,6 +161,7 @@ function CurrentOrganization({ organization, tab, onTab }: CurrentOrganizationPr
           <Tabs.Tab value="overview" leftSection={<LayoutDashboard size={16} />}>Overview</Tabs.Tab>
           <Tabs.Tab value="members" leftSection={<Users size={16} />}>Members</Tabs.Tab>
           <Tabs.Tab value="projects" leftSection={<FolderGit2 size={16} />}>Projects</Tabs.Tab>
+          {isAdministrator && <Tabs.Tab value="keys" leftSection={<KeyRound size={16} />}>API keys</Tabs.Tab>}
           {isAdministrator && <Tabs.Tab value="settings" leftSection={<Settings size={16} />}>Settings</Tabs.Tab>}
         </Tabs.List>
 
@@ -177,6 +179,11 @@ function CurrentOrganization({ organization, tab, onTab }: CurrentOrganizationPr
         <Tabs.Panel value="projects">
           <Projects organizationId={organization.id} />
         </Tabs.Panel>
+        {isAdministrator && (
+          <Tabs.Panel value="keys">
+            <IntegrationKeys organizationName={organization.name} />
+          </Tabs.Panel>
+        )}
         {isAdministrator && (
           <Tabs.Panel value="settings">
             <OrganizationSettings organization={organization} />
