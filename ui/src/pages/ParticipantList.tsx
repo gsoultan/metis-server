@@ -10,19 +10,26 @@ import {
   Select,
   Stack,
   Table,
+  Tabs,
   Text,
   TextInput,
   ThemeIcon,
   Tooltip,
 } from '@mantine/core';
-import { IdCard, KeyRound, Network, Plane, Search, Trash2, Upload, UserCheck, UserCircle, UserX, Users, UsersRound } from 'lucide-react';
+import { BadgeCheck, Briefcase, FolderTree, IdCard, KeyRound, ListChecks, Network, Plane, RefreshCw, Search, Trash2, Upload, UserCheck, UserCircle, UserX, Users } from 'lucide-react';
 import { useDebouncedValue } from '@mantine/hooks';
+import { notifications } from '@mantine/notifications';
+import dayjs from 'dayjs';
+import relativeTime from 'dayjs/plugin/relativeTime';
 import { useState } from 'react';
 
 import { PageHeader } from '../components/PageHeader';
 import { NewPasswordInput } from '../components/password/NewPasswordInput';
 import { ParticipantActivation } from '../components/ParticipantActivation';
-import { ParticipantTeams } from '../components/ParticipantTeams';
+import { PersonPlaceDialog } from '../components/units/PersonPlaceDialog';
+import { RolesPanel } from '../components/units/RolesPanel';
+import { UnitsPanel } from '../components/units/UnitsPanel';
+import { mainPosition, personName, positionLabel } from '../domain/units';
 import { ParticipantFields } from '../components/ParticipantFields';
 import { ParticipantAway } from '../components/ParticipantAway';
 import { ParticipantChain } from '../components/ParticipantChain';
@@ -33,12 +40,18 @@ import { ParticipantDevices } from '../components/ParticipantDevices';
 import { useDeviceCounts } from '../hooks/useParticipantDevices';
 import { PeopleImportWizard } from '../components/peopleImport/PeopleImportWizard';
 import { ParticipantSources } from '../components/ParticipantSources';
+import { PeopleSyncBar } from '../components/directorySync/PeopleSyncBar';
+import { SyncResultModal, type SyncResult } from '../components/directorySync/SyncResultModal';
+import { fromDirectory, sourceOf } from '../domain/directorySync';
+import { useSources, useSyncPerson } from '../hooks/useParticipantSources';
+import { errorMessage } from '../services/shared/errors';
 import { PeopleSwitchOver } from '../components/PeopleSwitchOver';
 import { EmptyState, ErrorState, TableLoadingState } from '../components/state';
 import {
   STANDING_LABELS,
   standingOf,
   type Participant,
+  type ParticipantSource,
 } from '../domain/participantImport';
 import { hasRole } from '../domain/access';
 import { MIN_PASSWORD_LENGTH } from '../domain/password';
@@ -53,7 +66,9 @@ import {
 } from '../hooks/useParticipants';
 import { useTranslation } from '../i18n/context';
 
-const COLUMNS = 4;
+dayjs.extend(relativeTime);
+
+const COLUMNS = 5;
 
 const PAGE_SIZES = ['25', '50', '100'];
 
@@ -78,7 +93,10 @@ const STANDING_COLOURS: Record<string, string> = {
  * These are per project: two projects naming an approver "ada" mean two
  * different people.
  */
-export function ParticipantList() {
+/** The tabs of the People page, in the order they are shown. */
+export type PeopleTab = 'people' | 'units' | 'roles' | 'fields';
+
+export function ParticipantList({ tab = 'people', onTab = () => {} }: { tab?: PeopleTab; onTab?: (tab: PeopleTab) => void } = {}) {
   const { t } = useTranslation();
   const access = useViewerAccess();
   const isAdmin = hasRole(access, PRIVILEGED_ROLE);
@@ -106,8 +124,8 @@ export function ParticipantList() {
   const [removing, setRemoving] = useState<string | null>(null);
   // The person being deactivated or activated.
   const [activating, setActivating] = useState<string | null>(null);
-  // The person whose teams are being changed.
-  const [teamsFor, setTeamsFor] = useState<string | null>(null);
+  // The person whose positions and roles are being changed.
+  const [placeFor, setPlaceFor] = useState<string | null>(null);
   // The person whose details (department, grade…) are being changed.
   const [fieldsFor, setFieldsFor] = useState<string | null>(null);
   // The person being marked away or back.
@@ -115,6 +133,21 @@ export function ParticipantList() {
   // The person whose managers and reports are open.
   const [chainOf, setChainOf] = useState<string | null>(null);
   const [importOpen, setImportOpen] = useState(false);
+  // Directories are an administrator's: only they see where people came from
+  // and can sync one person now.
+  const sources = useSources();
+  const directories = isAdmin ? sources.data?.sources ?? [] : [];
+  const syncPerson = useSyncPerson();
+  const [syncResult, setSyncResult] = useState<SyncResult | null>(null);
+  const syncNow = async (person: Participant, sourceId: string) => {
+    const name = person.display_name || person.username;
+    try {
+      const summary = await syncPerson.mutateAsync({ sourceId, username: person.username });
+      setSyncResult({ title: name, summary });
+    } catch (err: unknown) {
+      notifications.show({ title: `${name} could not be synced`, message: errorMessage(err, 'Nothing was changed.'), color: 'red' });
+    }
+  };
 
   const listed: Participant[] = data?.participants ?? [];
   const pageInfo = data?.pageInfo;
@@ -134,7 +167,7 @@ export function ParticipantList() {
   const removedPerson = listed.find((person) => person.id === removing) ?? null;
   const passwordPerson = listed.find((person) => person.id === passwordFor) ?? null;
   const activatingPerson = listed.find((person) => person.id === activating) ?? null;
-  const teamsPerson = listed.find((person) => person.id === teamsFor) ?? null;
+  const placePerson = listed.find((person) => person.id === placeFor) ?? null;
   const fieldsPerson = listed.find((person) => person.id === fieldsFor) ?? null;
   const awayPerson = listed.find((person) => person.id === awayFor) ?? null;
   const chainPerson = listed.find((person) => person.id === chainOf) ?? null;
@@ -160,6 +193,18 @@ export function ParticipantList() {
         }
       />
 
+      <Tabs value={tab} onChange={(value) => onTab((value as PeopleTab) ?? 'people')} keepMounted={false}>
+        <Tabs.List mb="md">
+          <Tabs.Tab value="people" leftSection={<Users size={16} />}>People</Tabs.Tab>
+          <Tabs.Tab value="units" leftSection={<FolderTree size={16} />}>Units</Tabs.Tab>
+          <Tabs.Tab value="roles" leftSection={<BadgeCheck size={16} />}>Roles</Tabs.Tab>
+          {isDesigner && <Tabs.Tab value="fields" leftSection={<ListChecks size={16} />}>Fields</Tabs.Tab>}
+        </Tabs.List>
+        <Tabs.Panel value="units"><UnitsPanel canChange={isDesigner} /></Tabs.Panel>
+        <Tabs.Panel value="roles"><RolesPanel canChange={isDesigner} /></Tabs.Panel>
+        {isDesigner && <Tabs.Panel value="fields"><PersonFields /></Tabs.Panel>}
+        <Tabs.Panel value="people">
+      <Stack gap="xl">
       {signInAddress && (
         <Card withBorder radius="lg" p="md">
           <Group justify="space-between" wrap="nowrap">
@@ -177,6 +222,8 @@ export function ParticipantList() {
           </Group>
         </Card>
       )}
+
+      {isAdmin && <PeopleSyncBar />}
 
       <Card withBorder radius="lg" p={0}>
         <Group p="md" justify="space-between">
@@ -225,7 +272,8 @@ export function ParticipantList() {
                 <Table.Tr>
                   <Table.Th>Person</Table.Th>
                   <Table.Th>Email</Table.Th>
-                  <Table.Th>Teams</Table.Th>
+                  <Table.Th>Position</Table.Th>
+                  <Table.Th>Roles</Table.Th>
                   <Table.Th>Standing</Table.Th>
                   {isDesigner && <Table.Th>Phones for push</Table.Th>}
                   <Table.Th ta="right">Actions</Table.Th>
@@ -245,17 +293,24 @@ export function ParticipantList() {
                           <Stack gap={0}>
                             <Text size="sm" fw={600}>{person.display_name || person.username}</Text>
                             <Text size="xs" c="dimmed" ff="monospace">{person.username}</Text>
+                            <SyncedFrom person={person} sources={directories} />
                           </Stack>
                         </Group>
                       </Table.Td>
                       <Table.Td><Text size="sm" c="dimmed">{person.email || '—'}</Text></Table.Td>
+                      <Table.Td><PositionCell person={person} /></Table.Td>
                       <Table.Td>
                         <Group gap={4}>
-                          {(person.groups ?? []).length === 0
+                          {(person.roles ?? []).length === 0
                             ? <Text size="xs" c="dimmed">—</Text>
-                            : (person.groups ?? []).map((team) => (
-                                <Badge key={team} size="sm" variant="light" color="blue">{team}</Badge>
-                              ))}
+                            : (person.roles ?? []).map((role) =>
+                                fromDirectory(person, role) ? (
+                                  <Tooltip key={role} label="From the directory: its next sync can take it away">
+                                    <Badge size="sm" variant="outline" color="blue">{role}</Badge>
+                                  </Tooltip>
+                                ) : (
+                                  <Badge key={role} size="sm" variant="light" color="blue">{role}</Badge>
+                                ))}
                         </Group>
                       </Table.Td>
                       <Table.Td>
@@ -290,6 +345,21 @@ export function ParticipantList() {
                       )}
                       <Table.Td ta="right">
                         <Group gap={4} justify="flex-end" wrap="nowrap">
+                          {(() => {
+                            const source = sourceOf(person, directories);
+                            return source ? (
+                              <Tooltip label={`Read ${person.display_name || person.username} from ${source.name} now`}>
+                                <ActionIcon
+                                  variant="subtle"
+                                  aria-label={`Sync ${person.display_name || person.username} now`}
+                                  loading={syncPerson.isPending && syncPerson.variables?.username === person.username}
+                                  onClick={() => syncNow(person, source.id)}
+                                >
+                                  <RefreshCw size={16} />
+                                </ActionIcon>
+                              </Tooltip>
+                            ) : null;
+                          })()}
                           <Tooltip label="Set the password they sign in to their tasks with">
                             <ActionIcon
                               variant="subtle"
@@ -300,13 +370,13 @@ export function ParticipantList() {
                             </ActionIcon>
                           </Tooltip>
                           {isDesigner && (
-                            <Tooltip label="Put them in teams or take them out">
+                            <Tooltip label="Their positions in units, and their roles">
                               <ActionIcon
                                 variant="subtle"
-                                aria-label={`Change the teams of ${person.display_name || person.username}`}
-                                onClick={() => setTeamsFor(person.id)}
+                                aria-label={`Change the positions and roles of ${person.display_name || person.username}`}
+                                onClick={() => setPlaceFor(person.id)}
                               >
-                                <UsersRound size={16} />
+                                <Briefcase size={16} />
                               </ActionIcon>
                             </Tooltip>
                           )}
@@ -419,8 +489,6 @@ export function ParticipantList() {
         )}
       </Card>
 
-      {isDesigner && <PersonFields />}
-
       {isDesigner && <PeopleSwitchOver />}
 
       {/*
@@ -430,6 +498,10 @@ export function ParticipantList() {
         control that will only ever say no.
       */}
       {isAdmin && <ParticipantSources />}
+      <SyncResultModal result={syncResult} onClose={() => setSyncResult(null)} />
+      </Stack>
+        </Tabs.Panel>
+      </Tabs>
 
       <Modal
         opened={removing !== null}
@@ -504,7 +576,7 @@ export function ParticipantList() {
       </Modal>
 
       <ParticipantActivation person={activatingPerson} onClose={() => setActivating(null)} />
-      <ParticipantTeams person={teamsPerson} onClose={() => setTeamsFor(null)} />
+      <PersonPlaceDialog person={placePerson} onClose={() => setPlaceFor(null)} />
       <ParticipantFields person={fieldsPerson} onClose={() => setFieldsFor(null)} />
       <ParticipantAway person={awayPerson} onClose={() => setAwayFor(null)} />
       <ParticipantChain person={chainPerson} onClose={() => setChainOf(null)} />
@@ -516,6 +588,40 @@ export function ParticipantList() {
         allowDatabase={isAdmin || hasRole(access, QUERY_AUTHOR_ROLE)}
         allowKeepInSync={isAdmin}
       />
+    </Stack>
+  );
+}
+
+/**
+ * A person's main position: the title and unit, who they report to, and how
+ * many other positions they hold. Without positions, the teams they are in.
+ */
+/** Which directory last wrote somebody, and when; nothing for somebody added by hand. */
+function SyncedFrom({ person, sources }: { person: Participant; sources: ParticipantSource[] }) {
+  const source = sourceOf(person, sources);
+  if (!source) return null;
+  return (
+    <Text size="xs" c="dimmed">
+      From {source.name}{person.synced_at ? ` · synced ${dayjs(person.synced_at).fromNow()}` : ''}
+    </Text>
+  );
+}
+
+function PositionCell({ person }: { person: Participant }) {
+  const main = mainPosition(person.positions);
+  const others = (person.positions ?? []).filter((position) => position.held && position !== main).length;
+  if (!main) {
+    return (person.groups ?? []).length === 0
+      ? <Text size="xs" c="dimmed">—</Text>
+      : <Text size="sm">{(person.groups ?? []).join(', ')}</Text>;
+  }
+  return (
+    <Stack gap={0}>
+      <Group gap={6} wrap="nowrap">
+        <Text size="sm">{positionLabel(main)}</Text>
+        {others > 0 && <Badge size="xs" variant="light" color="gray">+{others} more</Badge>}
+      </Group>
+      {main.reports_to && <Text size="xs" c="dimmed">Reports to {personName(main.reports_to)}</Text>}
     </Stack>
   );
 }

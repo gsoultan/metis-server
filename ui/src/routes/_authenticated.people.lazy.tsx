@@ -1,4 +1,4 @@
-import { createLazyFileRoute } from '@tanstack/react-router'
+import { createLazyFileRoute, useNavigate } from '@tanstack/react-router'
 import { useEffect } from 'react'
 
 import { ParticipantList } from '../pages/ParticipantList'
@@ -10,9 +10,11 @@ export const Route = createLazyFileRoute('/_authenticated/people')({
 
 function ParticipantListRoute() {
   const { setActiveTab } = useAppStore()
+  const { tab } = Route.useSearch()
+  const navigate = useNavigate({ from: '/people' })
   useEffect(() => {
     setActiveTab('people')
   }, [setActiveTab])
 
-  return <ParticipantList />
+  return <ParticipantList tab={tab} onTab={(next) => void navigate({ search: { tab: next } })} />
 }

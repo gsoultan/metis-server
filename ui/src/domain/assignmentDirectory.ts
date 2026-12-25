@@ -36,10 +36,14 @@ export function directoryOf(people: Participant[], groups: DirectoryGroup[]): As
  * dropped. A select whose value is not among its options shows nothing, and a
  * step that looked unassigned would be saved unassigned.
  */
-export function peopleOptions(people: Participant[], current: string[]): ComboboxItem[] {
+export function peopleOptions(people: Participant[], current: string[], withEmail = false): ComboboxItem[] {
   const options = people
     .filter((p) => p.active)
-    .map((p) => ({ value: p.username, label: p.display_name ? `${p.display_name} (${p.username})` : p.username }));
+    .map((p) => {
+      const name = p.display_name ? `${p.display_name} (${p.username})` : p.username;
+      // With the email in the label, a picker finds somebody by it too.
+      return { value: p.username, label: withEmail && p.email ? `${name} · ${p.email}` : name };
+    });
   return withCurrent(options, current);
 }
 

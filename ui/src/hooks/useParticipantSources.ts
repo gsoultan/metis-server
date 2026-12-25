@@ -70,3 +70,16 @@ export const useSyncSource = () => {
     },
   });
 };
+
+/** Reads one directory now for one person, and refreshes People. */
+export const useSyncPerson = () => {
+  const queryClient = useQueryClient();
+  const { currentProjectId } = useAppStore();
+  return useMutation({
+    mutationFn: ({ sourceId, username }: { sourceId: string; username: string }) =>
+      processService.syncPerson(sourceId, username),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['participants', currentProjectId] });
+    },
+  });
+};
