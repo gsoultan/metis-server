@@ -28,6 +28,8 @@ export interface FilterRowProps {
   people: ComboboxItem[];
   units: ComboboxItem[];
   roles: ComboboxItem[];
+  /** The kinds of unit, such as Division, a head of the starter's unit can be looked for at. */
+  unitKinds?: string[];
   onChange: (filter: MatchCondition) => void;
   onRemove: () => void;
 }
@@ -37,7 +39,7 @@ export interface FilterRowProps {
  * detail), how, and the values, any number of them. A detail (Title, Reports
  * to, the project's own fields) is edited as a condition on that field.
  */
-export function FilterRow({ index, filter, kinds, fields, people, units, roles, onChange, onRemove }: FilterRowProps) {
+export function FilterRow({ index, filter, kinds, fields, people, units, roles, unitKinds = [], onChange, onRemove }: FilterRowProps) {
   const kind = filterKindOf(filter);
   const number = index + 1;
   const kindSelect = (
@@ -91,7 +93,15 @@ export function FilterRow({ index, filter, kinds, fields, people, units, roles, 
             <Trash2 size={14} />
           </ActionIcon>
         </Group>
-        <FilterValues number={number} filter={filter} people={people} units={units} roles={roles} onChange={onChange} />
+        <FilterValues
+          number={number}
+          filter={filter}
+          people={people}
+          units={units}
+          roles={roles}
+          unitKinds={unitKinds}
+          onChange={onChange}
+        />
         {problem && <Text size="xs" c="red">{problem}</Text>}
       </Stack>
     </Paper>
@@ -118,11 +128,29 @@ interface FilterValuesProps {
   people: ComboboxItem[];
   units: ComboboxItem[];
   roles: ComboboxItem[];
+  unitKinds: string[];
   onChange: (filter: MatchCondition) => void;
 }
 
+/** The choice that looks for the head of the starter's own unit, at no particular level. */
+const OWN_UNIT = '__own_unit__';
+
 /** What a filter is tested against: people, units or roles by name, or a process value. */
-function FilterValues({ number, filter, people, units, roles, onChange }: FilterValuesProps) {
+function FilterValues({ number, filter, people, units, roles, unitKinds, onChange }: FilterValuesProps) {
+  if (filter.op === 'head_of_starters') {
+    const current = filter.value?.trim() || OWN_UNIT;
+    const kinds = current !== OWN_UNIT && !unitKinds.includes(current) ? [...unitKinds, current] : unitKinds;
+    return (
+      <Select
+        aria-label={`Unit level of filter ${number}`}
+        description="The starter's own unit, or the nearest unit of this kind above it"
+        data={[{ value: OWN_UNIT, label: 'Their own unit' }, ...kinds.map((kind) => ({ value: kind, label: kind }))]}
+        value={current}
+        onChange={(value) => onChange({ ...filter, value: value && value !== OWN_UNIT ? value : undefined })}
+        allowDeselect={false}
+      />
+    );
+  }
   if (filter.op === 'same_as_person') {
     return (
       <TextInput
@@ -146,7 +174,7 @@ function FilterValues({ number, filter, people, units, roles, onChange }: Filter
       />
     );
   }
-  if (filter.op === 'same_as_starter' || filter.op === 'head_of_starters') return null;
+  if (filter.op === 'same_as_starter') return null;
   const kind = filterKindOf(filter);
   const data = kind === 'person' ? people : kind === 'unit' ? units : roles;
   return (

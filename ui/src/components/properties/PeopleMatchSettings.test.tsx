@@ -38,6 +38,7 @@ function fieldsFor(settings: Record<string, unknown>, personFields?: PersonField
     onUpdate: (change) => written.push(change),
     people: [{ value: 'dana', label: 'Dana' }, { value: 'eli', label: 'Eli' }],
     teams: [{ value: 'finance', label: 'finance' }],
+    unitKinds: ['Company', 'Division', 'Department'],
     personFields,
   });
   return { tree, written, elements: elementsIn(tree) };
@@ -94,6 +95,17 @@ describe('who does a user step, as one list of filters', () => {
     (byName(elements, 'Test of filter 1')?.props.onChange as (value: string) => void)('starters_manager');
     expect((written[0].people_match as { where: unknown[] }).where).toEqual([
       { field: 'username', op: 'same_as_starter', starter_field: 'reports_to' },
+    ]);
+  });
+
+  it("looks for the head of the starter's unit at the level chosen", () => {
+    const rule = { where: [{ field: 'group_role', op: 'head_of_starters' }] };
+    const { elements, written } = fieldsFor({ people_match: rule }, FIELDS);
+    const level = byName(elements, 'Unit level of filter 1');
+    expect((level?.props.data as { label: string }[]).map((option) => option.label)).toContain('Division');
+    (level?.props.onChange as (value: string) => void)('Division');
+    expect((written[0].people_match as { where: unknown[] }).where).toEqual([
+      { field: 'group_role', op: 'head_of_starters', value: 'Division' },
     ]);
   });
 

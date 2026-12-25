@@ -392,7 +392,7 @@ export function describeMatch(match: PeopleMatch, fields: readonly PersonField[]
       case 'head_of':
         return `head of ${condition.value || '…'}`;
       case 'head_of_starters':
-        return "the head of the starter's unit";
+        return condition.value ? `the head of the starter's ${condition.value}` : "the head of the starter's unit";
       case 'is':
         return `${label} is ${condition.value ?? '…'}`;
       case 'one_of':

@@ -9,6 +9,7 @@ import {
   rolesToSave,
   suggestedManager,
   timeOfDay,
+  unitKinds,
   unitPath,
   unitTree,
   type PersonPosition,
@@ -95,5 +96,17 @@ describe('positions', () => {
 
   it('keeps each role once, whatever its case', () => {
     expect(rolesToSave([' Approver', 'approver', 'Buyer', ''])).toEqual(['Approver', 'Buyer']);
+  });
+});
+
+describe('kinds of unit', () => {
+  it('offers the usual kinds, then any other the organization uses, once', () => {
+    expect(unitKinds([{ ...unit('t', 'Team A'), kind: 'Team' }, { ...unit('d', 'Ops'), kind: 'department' }])).toEqual([
+      'Company',
+      'Division',
+      'Department',
+      'Section',
+      'Team',
+    ]);
   });
 });

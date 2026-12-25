@@ -16,7 +16,8 @@ import {
 } from '../../domain/whoDoesThis';
 import { useParticipantGroups, useParticipants } from '../../hooks/useParticipants';
 import { usePersonFields } from '../../hooks/usePersonFields';
-import { useWorkRoles } from '../../hooks/useUnits';
+import { unitKinds } from '../../domain/units';
+import { useUnits, useWorkRoles } from '../../hooks/useUnits';
 import { asText, asTextList } from '../../types/bpmn';
 import type { NodeConfigProps } from '../PropertyPanel';
 import { FilterRow } from './FilterRow';
@@ -50,6 +51,7 @@ export function AssignmentSettings({
   const { data: groupsData } = useParticipantGroups();
   const { data: personFields = [] } = usePersonFields();
   const { data: workRoles = [] } = useWorkRoles();
+  const { data: orgUnits = [] } = useUnits();
   const who = whoOf(data, allowMatch);
 
   const people = peopleOptions(
@@ -72,6 +74,7 @@ export function AssignmentSettings({
         people={people}
         teams={units}
         roles={roles}
+        unitKinds={unitKinds(orgUnits)}
         personFields={allowMatch ? personFields : undefined}
       />
       {children}
@@ -84,6 +87,8 @@ interface AssignmentFieldsProps extends Pick<NodeConfigProps, 'data' | 'onUpdate
   people: ComboboxItem[];
   teams: ComboboxItem[];
   roles?: ComboboxItem[];
+  /** The kinds of unit a head of the starter's unit can be looked for at. */
+  unitKinds?: string[];
   /** The project's person fields, when the step can filter by People's details. */
   personFields?: readonly PersonField[];
 }
@@ -93,7 +98,7 @@ interface AssignmentFieldsProps extends Pick<NodeConfigProps, 'data' | 'onUpdate
  * rather than held in state, so they show what the step names even when it
  * changed somewhere else, such as expert mode's raw settings.
  */
-export function AssignmentFields({ data, onUpdate, people, teams, roles = [], personFields }: AssignmentFieldsProps) {
+export function AssignmentFields({ data, onUpdate, people, teams, roles = [], unitKinds: kindsOfUnit = [], personFields }: AssignmentFieldsProps) {
   const allowMatch = personFields !== undefined;
   const fields = personFields ?? [];
   const who = whoOf(data, allowMatch);
@@ -141,6 +146,7 @@ export function AssignmentFields({ data, onUpdate, people, teams, roles = [], pe
           people={people}
           units={teams}
           roles={roles}
+          unitKinds={kindsOfUnit}
           onChange={(next) => save(who.filters.map((current, i) => (i === index ? next : current)))}
           onRemove={() => save(who.filters.filter((_, i) => i !== index))}
         />

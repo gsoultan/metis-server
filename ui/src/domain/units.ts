@@ -85,6 +85,16 @@ export const MAX_UNIT_NAME_LENGTH = 100;
 /** The types a unit is suggested to be; any other can be typed. */
 export const UNIT_KINDS = ['Company', 'Division', 'Department', 'Section'];
 
+/** The kinds a unit can be: the usual ones, then any other the organization uses. */
+export function unitKinds(units: readonly Unit[]): string[] {
+  const kinds = [...UNIT_KINDS];
+  for (const unit of units) {
+    const kind = unit.kind?.trim();
+    if (kind && !kinds.some((known) => known.toLowerCase() === kind.toLowerCase())) kinds.push(kind);
+  }
+  return kinds;
+}
+
 /** A unit with the units inside it, for drawing the tree. */
 export interface UnitNode {
   unit: Unit;
