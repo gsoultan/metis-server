@@ -62,4 +62,16 @@ export const participantSourceService = {
     );
     return raiseIfRefused(response) as ImportSummary & { deactivated?: number };
   },
+
+  /**
+   * Reads one directory now and writes only the one person, under the same
+   * lock as a whole sync. Nobody else is touched and nobody is deactivated.
+   */
+  async syncPerson(id: string, username: string, signal?: AbortSignal) {
+    const response = await requestJSON<SyncSourceResponse>(
+      `/participant-sources/${encodeURIComponent(id)}/people/${encodeURIComponent(username)}/sync`,
+      { method: "POST", signal },
+    );
+    return raiseIfRefused(response) as ImportSummary;
+  },
 };

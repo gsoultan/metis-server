@@ -358,10 +358,10 @@ export function unknownNameIssues(nodes: CheckableNode[], directory: AssignmentD
     }
     if (groups.length > 0) {
       issues.push({
-        message: `"${stepName(node)}" is offered to ${quotedList(groups)}, which ${groups.length === 1 ? 'is not a People group' : 'are not People groups'} of this project, so nobody in ${groups.length === 1 ? 'it' : 'them'} will see it.`,
+        message: `"${stepName(node)}" is offered to ${quotedList(groups)}, which ${groups.length === 1 ? 'is not a unit' : 'are not units'} of this project, so nobody in ${groups.length === 1 ? 'it' : 'them'} will see it.`,
         severity: 'warning',
         id: node.id,
-        suggestion: 'Choose from the project\'s People groups under “Who does this”, or import the group with the People directory.',
+        suggestion: 'Choose from the organization\'s units under “Who does this”, or make the unit on the People page.',
       });
     }
   }
