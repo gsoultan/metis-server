@@ -20,9 +20,13 @@ import {
   PEOPLE_MATCH_PROPERTY,
   peopleMatchOf,
   type MatchCondition,
+  type MatchPick,
   type PeopleMatch,
   type PersonField,
 } from './personFields';
+
+/** A rule list whose people are everyone any of its rules finds. */
+const PICK_ALL: MatchPick = 'all';
 
 /** The pseudo-fields the engine reads for a unit test and a head test. */
 export const MATCH_GROUP = 'group';
@@ -151,18 +155,28 @@ export interface Who {
   match?: PeopleMatch;
   /** Rules for different requests: edited in the rules editor, not as one list. */
   advanced: boolean;
-  /** Standard people and units at once, which BPMN reads as either one. */
-  either: boolean;
+  /** A person need pass only one filter, not every one. */
+  any: boolean;
+}
+
+/** A rule list that is just the filters, any one of which lets a person in. */
+function anyOf(match: PeopleMatch): MatchCondition[] | undefined {
+  const rules = match.rules ?? [];
+  if (match.pick !== PICK_ALL || rules.length < 2) return undefined;
+  const plain = rules.every((rule) => !rule.name && (rule.when ?? []).length === 0 && (rule.where ?? []).length === 1);
+  return plain ? rules.map((rule) => (rule.where ?? [])[0]) : undefined;
 }
 
 /** Who a step names, from its settings. Derived on every render, never held. */
 export function whoOf(data: BPMNNodeData, allowMatch: boolean): Who {
   const match = allowMatch ? peopleMatchOf(data[PEOPLE_MATCH_PROPERTY]) : undefined;
   if (match) {
+    const anyFilters = anyOf(match);
+    if (anyFilters) return { filters: anyFilters, direct: false, match, advanced: false, any: true };
     const rules = match.rules ?? [];
     const advanced = rules.length > 1 || (rules.length === 1 && (!!rules[0].name || (rules[0].when ?? []).length > 0));
     const filters = rules.length === 1 && !advanced ? rules[0].where ?? [] : match.where;
-    return { filters, direct: false, match, advanced, either: false };
+    return { filters, direct: false, match, advanced, any: false };
   }
   const assignee = asText(data.assignee);
   const users = asTextList(data.candidateUsers);
@@ -171,7 +185,8 @@ export function whoOf(data: BPMNNodeData, allowMatch: boolean): Who {
   if (assignee) filters.push({ field: MATCH_USERNAME, op: 'one_of', values: [assignee] });
   else if (users.length > 0) filters.push({ field: MATCH_USERNAME, op: 'one_of', values: users });
   if (groups.length > 0) filters.push({ field: MATCH_GROUP, op: 'in', values: groups });
-  return { filters, direct: !!assignee, advanced: false, either: !assignee && users.length > 0 && groups.length > 0 };
+  // BPMN offers a step to its candidate users and its candidate groups alike.
+  return { filters, direct: !!assignee, advanced: false, any: !allowMatch || (!assignee && users.length > 0 && groups.length > 0) };
 }
 
 const NO_ONE = { assignee: '', candidateUsers: [] as string[], candidateGroups: [] as string[] };
@@ -190,12 +205,16 @@ function plainUnits(condition: MatchCondition): boolean {
  * The settings for a list of filters: standard BPMN where the list is that
  * simple, the people-match rule otherwise. A step that cannot keep a rule (a
  * manual step) keeps only people and units, either of whom may take it.
+ * With any, a person need pass only one filter: plain people and units stay
+ * standard candidate users and groups, anything else is one rule per filter,
+ * every one of which is asked.
  */
 export function whoUpdate(
   filters: MatchCondition[],
   direct: boolean,
   match: PeopleMatch | undefined,
   allowMatch: boolean,
+  any = false,
 ): Partial<BPMNNodeData> {
   const noMatch = allowMatch ? { [PEOPLE_MATCH_PROPERTY]: undefined } : {};
   const only = filters.length === 1 ? filters[0] : undefined;
@@ -207,15 +226,32 @@ export function whoUpdate(
       : { ...NO_ONE, candidateUsers: values, ...noMatch };
   }
   if (only && plainUnits(only)) return { ...NO_ONE, candidateGroups: only.values ?? [], ...noMatch };
-  if (!allowMatch) {
-    return {
-      ...NO_ONE,
-      candidateUsers: filters.filter((f) => f.field === MATCH_USERNAME).flatMap((f) => f.values ?? []),
-      candidateGroups: filters.filter((f) => f.field === MATCH_GROUP).flatMap((f) => f.values ?? []),
-    };
-  }
-  const rule: PeopleMatch = { ...(match ?? newPeopleMatch([])), where: filters, rules: undefined };
+  if (!allowMatch) return standardEither(filters, noMatch);
+  if (any && plainEither(filters)) return standardEither(filters, noMatch);
+  const base = match ?? newPeopleMatch([]);
+  const rule: PeopleMatch = any
+    ? { ...base, where: [], rules: filters.map((filter) => ({ where: [filter] })), pick: PICK_ALL, escalate_after: undefined }
+    : { ...base, where: filters, rules: undefined, pick: undefined };
   return { ...NO_ONE, assignmentMode: 'match', [PEOPLE_MATCH_PROPERTY]: rule };
+}
+
+/** Whether the filters are one plain list of people and one of units, which BPMN offers alike. */
+function plainEither(filters: readonly MatchCondition[]): boolean {
+  return (
+    filters.length === 2 &&
+    filters.some(plainPeople) &&
+    filters.some(plainUnits)
+  );
+}
+
+/** Standard candidate users and groups, from the people and unit filters. */
+function standardEither(filters: readonly MatchCondition[], noMatch: Partial<BPMNNodeData>): Partial<BPMNNodeData> {
+  return {
+    ...NO_ONE,
+    candidateUsers: filters.filter((f) => f.field === MATCH_USERNAME).flatMap((f) => f.values ?? []),
+    candidateGroups: filters.filter((f) => f.field === MATCH_GROUP).flatMap((f) => f.values ?? []),
+    ...noMatch,
+  };
 }
 
 /** Whether "give it straight to them" applies: the filters name exactly one person. */
@@ -224,7 +260,7 @@ export function namesOnePerson(filters: readonly MatchCondition[]): boolean {
 }
 
 /** How the filters are saved, for the line under them. */
-export function savedAs(filters: readonly MatchCondition[], direct: boolean): string {
+export function savedAs(filters: readonly MatchCondition[], direct: boolean, any = false): string {
   if (filters.length === 0) return 'Nobody is named: only administrators and operators can take it.';
   const only = filters.length === 1 ? filters[0] : undefined;
   if (only && plainPeople(only)) {
@@ -233,5 +269,8 @@ export function savedAs(filters: readonly MatchCondition[], direct: boolean): st
       : 'Saved as candidate users: one of them takes it.';
   }
   if (only && plainUnits(only)) return 'Saved as candidate groups: anyone in the units can take it.';
-  return 'A person must pass every filter. Worked out when the step is reached.';
+  if (any && plainEither(filters)) return 'Saved as candidate users and groups: any of them can take it.';
+  return any
+    ? 'A person must pass at least one filter. Worked out when the step is reached.'
+    : 'A person must pass every filter. Worked out when the step is reached.';
 }

@@ -57,4 +57,46 @@ describe('who does a step, as filters', () => {
     expect(savedAs([], false)).toContain('Nobody is named');
     expect(savedAs([{ field: 'username', op: 'one_of', values: ['dana'] }], true)).toContain('assignee');
   });
+
+  it('saves "any filter" as one rule per filter, everyone any of them finds', () => {
+    const filters = [
+      { field: 'group', op: 'in', values: ['Finance'] },
+      { field: 'roles', op: 'one_of', values: ['Approver'] },
+    ];
+    const update = whoUpdate(filters, false, undefined, true, true);
+    expect(update.people_match).toMatchObject({
+      where: [],
+      pick: 'all',
+      rules: [{ where: [filters[0]] }, { where: [filters[1]] }],
+    });
+    expect(whoOf(step(update), true)).toMatchObject({ filters, any: true, advanced: false });
+  });
+
+  it('keeps "any" of plain people and units as standard candidates', () => {
+    const filters = [
+      { field: 'username', op: 'one_of', values: ['dana'] },
+      { field: 'group', op: 'in', values: ['Finance'] },
+    ];
+    expect(whoUpdate(filters, false, undefined, true, true)).toEqual({
+      assignee: '',
+      candidateUsers: ['dana'],
+      candidateGroups: ['Finance'],
+      people_match: undefined,
+    });
+    expect(whoOf(step({ candidateUsers: ['dana'], candidateGroups: ['Finance'] }), true).any).toBe(true);
+  });
+
+  it('reads rules with names or request conditions as advanced, not as "any"', () => {
+    const match = { where: [], pick: 'all', rules: [{ name: 'HR', where: [{ field: 'roles', op: 'one_of', values: ['HR'] }] }, { where: [{ field: 'title', op: 'is', value: 'Lead' }] }] };
+    expect(whoOf(step({ people_match: match }), true)).toMatchObject({ advanced: true, any: false });
+  });
+
+  it('turns back to "all" as one list of conditions', () => {
+    const filters = [
+      { field: 'group', op: 'in', values: ['Finance'] },
+      { field: 'roles', op: 'one_of', values: ['Approver'] },
+    ];
+    const match = whoUpdate(filters, false, undefined, true, true).people_match as never;
+    expect(whoUpdate(filters, false, match, true, false).people_match).toMatchObject({ where: filters, rules: undefined, pick: undefined });
+  });
 });

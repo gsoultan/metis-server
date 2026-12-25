@@ -97,10 +97,22 @@ describe('who does a user step, as one list of filters', () => {
     ]);
   });
 
-  it('reads an old step offered to people and units as two filters', () => {
+  it('reads a step offered to people and units as two filters, any of which will do', () => {
     const { elements } = fieldsFor({ candidateUsers: ['dana'], candidateGroups: ['finance'] }, FIELDS);
     expect(byName(elements, 'Values of filter 1')?.props.value).toEqual(['dana']);
     expect(byName(elements, 'Values of filter 2')?.props.value).toEqual(['finance']);
+    expect(byName(elements, 'How the filters combine')?.props.value).toBe('any');
+  });
+
+  it('makes a person pass both once the filters are switched to all', () => {
+    const { elements, written } = fieldsFor({ candidateUsers: ['dana'], candidateGroups: ['finance'] }, FIELDS);
+    (byName(elements, 'How the filters combine')?.props.onChange as (value: string) => void)('all');
+    expect(written[0].people_match).toMatchObject({
+      where: [
+        { field: 'username', op: 'one_of', values: ['dana'] },
+        { field: 'group', op: 'in', values: ['finance'] },
+      ],
+    });
   });
 
   it('writes the fallback unit and the starter switch into the rule', () => {

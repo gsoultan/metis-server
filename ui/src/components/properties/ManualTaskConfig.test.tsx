@@ -53,7 +53,7 @@ describe('who does a manual step', () => {
 
     expect(text).toContain('Eli Ness');
     expect(text).toContain('warehouse');
-    expect(text).toContain('these people or anyone in these units');
+    expect(text).toContain('any of them can take it');
   });
 
   /* Nobody named is not anybody: it is the administrators' and the operators'. */

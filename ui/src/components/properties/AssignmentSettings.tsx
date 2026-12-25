@@ -1,9 +1,9 @@
-import { Alert, Button, Group, Stack, Switch, Text, type ComboboxItem } from '@mantine/core';
+import { Button, Group, SegmentedControl, Stack, Switch, Text, type ComboboxItem } from '@mantine/core';
 import { Plus } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 import { groupOptions, peopleOptions } from '../../domain/assignmentDirectory';
-import { describeWhere, MAX_MATCH_CONDITIONS, type PersonField } from '../../domain/personFields';
+import { describeWhere, MAX_MATCH_CONDITIONS, type MatchCondition, type PersonField } from '../../domain/personFields';
 import {
   MATCH_GROUP,
   namesOnePerson,
@@ -65,7 +65,7 @@ export function AssignmentSettings({
   const roles = workRoles.map((role) => ({ value: role.name, label: role.name }));
 
   return (
-    <PropertySection title="Who does this" hint="Filters a person must all pass. One of the people they find takes it.">
+    <PropertySection title="Who does this" hint="Filters that find the people who may do it. One of them takes it.">
       <AssignmentFields
         data={data}
         onUpdate={onUpdate}
@@ -98,7 +98,8 @@ export function AssignmentFields({ data, onUpdate, people, teams, roles = [], pe
   const fields = personFields ?? [];
   const who = whoOf(data, allowMatch);
   const kinds: FilterKind[] = allowMatch ? ['person', 'unit', 'roles', 'field'] : ['person', 'unit'];
-  const save = (filters = who.filters, direct = who.direct) => onUpdate(whoUpdate(filters, direct, who.match, allowMatch));
+  const save = (filters = who.filters, direct = who.direct, any = who.any) =>
+    onUpdate(whoUpdate(filters, direct, who.match, allowMatch, any));
 
   if (who.advanced && who.match) {
     return (
@@ -117,12 +118,17 @@ export function AssignmentFields({ data, onUpdate, people, teams, roles = [], pe
 
   return (
     <Stack gap="sm">
-      {who.either && (
-        <Alert color="gray" variant="light" p="xs">
-          <Text size="sm">
-            This step is offered to these people or anyone in these units. {allowMatch ? 'Changing a filter makes a person pass both.' : ''}
-          </Text>
-        </Alert>
+      {allowMatch && who.filters.length > 1 && (
+        <SegmentedControl
+          size="xs"
+          aria-label="How the filters combine"
+          value={who.any ? 'any' : 'all'}
+          onChange={(value) => save(who.filters, who.direct, value === 'any')}
+          data={[
+            { value: 'all', label: 'Match all filters' },
+            { value: 'any', label: 'Match any filter' },
+          ]}
+        />
       )}
 
       {who.filters.map((filter, index) => (
@@ -151,7 +157,7 @@ export function AssignmentFields({ data, onUpdate, people, teams, roles = [], pe
           Add a filter
         </Button>
         {who.filters.length > 1 && (
-          <Text size="xs" c="dimmed">{allowMatch ? 'A person must pass every filter.' : 'Either list may take it.'}</Text>
+          <Text size="xs" c="dimmed">{who.any ? 'Anyone who passes one filter may take it.' : 'A person must pass every filter.'}</Text>
         )}
       </Group>
 
@@ -166,8 +172,8 @@ export function AssignmentFields({ data, onUpdate, people, teams, roles = [], pe
 
       <Text size="sm" c="dimmed">
         {who.match && who.filters.length > 0
-          ? `Offered to: ${describeWhere(who.filters, withBuiltinFields(fields), who.match.team)}.`
-          : savedAs(who.filters, who.direct)}
+          ? `Offered to: ${offeredTo(who.filters, withBuiltinFields(fields), who.any, who.match.team)}.`
+          : savedAs(who.filters, who.direct, who.any)}
       </Text>
 
       {allowMatch && (
@@ -183,4 +189,11 @@ export function AssignmentFields({ data, onUpdate, people, teams, roles = [], pe
       {who.match && <MatchOptions match={who.match} onChange={(next) => onUpdate({ people_match: next })} teams={teams} />}
     </Stack>
   );
+}
+
+/** Who the filters offer the step to, in words: every filter, or any one of them. */
+function offeredTo(filters: MatchCondition[], fields: PersonField[], any: boolean, team?: string): string {
+  if (!any) return describeWhere(filters, fields, team);
+  const each = filters.map((filter) => describeWhere([filter], fields)).join(', or ');
+  return team ? `${each}, in ${team}` : each;
 }
