@@ -37,6 +37,20 @@ export interface ImportSummary {
   tasks_moved?: number;
   groups: number;
   problems?: ImportProblem[];
+  /** People a directory put in another unit. */
+  moved?: number;
+  /** What a directory changed about where people sit, person by person. */
+  changes?: ImportChange[];
+  /** More changes were made than the server lists. */
+  changes_cut?: boolean;
+  /** People written, with something the organization lacks left as it was. */
+  notes?: ImportProblem[];
+}
+
+/** What a directory changed about one person's unit, title, manager or roles. */
+export interface ImportChange {
+  username: string;
+  change: string;
 }
 
 export interface HTTPSourceDraft {
@@ -81,6 +95,7 @@ export function summarise(summary: ImportSummary): string {
   if ((summary.tasks_moved ?? 0) > 0) {
     parts.push(`${summary.tasks_moved} open ${summary.tasks_moved === 1 ? 'task' : 'tasks'} moved`);
   }
+  if ((summary.moved ?? 0) > 0) parts.push(`${summary.moved} moved`);
   if (summary.groups > 0) parts.push(`${summary.groups} ${summary.groups === 1 ? 'team' : 'teams'} created`);
   if (parts.length === 0) parts.push('nothing changed');
   return parts.join(', ');
@@ -134,6 +149,11 @@ export interface Participant {
   positions?: PersonPosition[];
   /** The work roles they hold, such as Approver. */
   roles?: string[];
+  /** The roles of `roles` a directory gave: its next sync can take them away. */
+  directory_roles?: string[];
+  /** The directory that last wrote them, and when. */
+  synced_from?: string;
+  synced_at?: string;
 }
 
 /** A time somebody is away: on leave, out sick, travelling. */

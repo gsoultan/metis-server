@@ -30,9 +30,10 @@ import {
   SOURCE_HEALTH_LABELS,
   scheduleLabel,
   sourceHealth,
-  summarise,
   type ParticipantSource,
 } from '../domain/participantImport';
+import { PLACE_MAPPING, mappingOf, withPlaceMapping, type PlaceKey } from '../domain/directorySync';
+import { SyncResultModal, type SyncResult } from './directorySync/SyncResultModal';
 import {
   useDeleteSource,
   useSaveSource,
@@ -53,7 +54,13 @@ type Draft = {
   schedule: string;
   on_missing: string;
   enabled: boolean;
+  /** The whole mapping as saved, so keys the form does not show are kept. */
+  mapping: Record<string, string>;
+  /** The source's field names for where people sit. */
+  place: Record<PlaceKey, string>;
 };
+
+const noPlace = (): Record<PlaceKey, string> => ({ unit: '', title: '', reports_to: '', roles: '' });
 
 const emptyDraft = (): Draft => ({
   name: '',
@@ -64,6 +71,8 @@ const emptyDraft = (): Draft => ({
   schedule: '',
   on_missing: 'leave',
   enabled: true,
+  mapping: {},
+  place: noPlace(),
 });
 
 /**
@@ -79,11 +88,15 @@ export function ParticipantSources() {
   const remove = useDeleteSource();
   const sync = useSyncSource();
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [result, setResult] = useState<SyncResult | null>(null);
 
   const sources = data?.sources ?? [];
 
   const edit = (source: ParticipantSource) => {
+    const mapping = mappingOf(source);
     setDraft({
+      mapping,
+      place: { unit: mapping.unit ?? '', title: mapping.title ?? '', reports_to: mapping.reports_to ?? '', roles: mapping.roles ?? '' },
       id: source.id,
       name: source.name,
       kind: source.kind,
@@ -98,7 +111,11 @@ export function ParticipantSources() {
 
   const submit = async () => {
     if (!draft) return;
-    const config = draft.kind === 'http' ? { url: draft.url } : { dsn: draft.dsn, query: draft.query };
+    const mapping = withPlaceMapping(draft.mapping, draft.place);
+    const config = {
+      ...(draft.kind === 'http' ? { url: draft.url } : { dsn: draft.dsn, query: draft.query }),
+      ...(Object.keys(mapping).length > 0 ? { mapping } : {}),
+    };
     try {
       await save.mutateAsync({
         id: draft.id,
@@ -122,11 +139,7 @@ export function ParticipantSources() {
   const runNow = async (source: ParticipantSource) => {
     try {
       const summary = await sync.mutateAsync(source.id);
-      notifications.show({
-        title: `${source.name} synced`,
-        message: summarise(summary) + (summary.deactivated ? `, ${summary.deactivated} stood down` : ''),
-        color: (summary.problems?.length ?? 0) > 0 ? 'orange' : 'green',
-      });
+      setResult({ title: source.name, summary });
     } catch (err: unknown) {
       notifications.show({
         title: `${source.name} could not be synced`,
@@ -320,6 +333,23 @@ export function ParticipantSources() {
               allowDeselect={false}
               onChange={(value) => setDraft({ ...draft, on_missing: value ?? 'leave' })}
             />
+            <Stack gap={4}>
+              <Text size="sm" fw={600}>Where people sit</Text>
+              <Text size="xs" c="dimmed">
+                Name the fields your directory uses, and each sync puts people in that unit with that
+                title, manager and roles. Leave a field empty to keep setting it by hand.
+              </Text>
+              {PLACE_MAPPING.map(({ key, label, hint }) => (
+                <TextInput
+                  key={key}
+                  label={label}
+                  description={hint}
+                  placeholder="Field name in your directory"
+                  value={draft.place[key]}
+                  onChange={(e) => setDraft({ ...draft, place: { ...draft.place, [key]: e.currentTarget.value } })}
+                />
+              ))}
+            </Stack>
             <Switch
               label="Run this directory"
               checked={draft.enabled}
@@ -335,6 +365,7 @@ export function ParticipantSources() {
           </Stack>
         )}
       </Modal>
+      <SyncResultModal result={result} onClose={() => setResult(null)} />
     </Card>
   );
 }

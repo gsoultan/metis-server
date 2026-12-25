@@ -16,8 +16,11 @@ import {
   ThemeIcon,
   Tooltip,
 } from '@mantine/core';
-import { BadgeCheck, Briefcase, FolderTree, IdCard, KeyRound, ListChecks, Network, Plane, Search, Trash2, Upload, UserCheck, UserCircle, UserX, Users } from 'lucide-react';
+import { BadgeCheck, Briefcase, FolderTree, IdCard, KeyRound, ListChecks, Network, Plane, RefreshCw, Search, Trash2, Upload, UserCheck, UserCircle, UserX, Users } from 'lucide-react';
 import { useDebouncedValue } from '@mantine/hooks';
+import { notifications } from '@mantine/notifications';
+import dayjs from 'dayjs';
+import relativeTime from 'dayjs/plugin/relativeTime';
 import { useState } from 'react';
 
 import { PageHeader } from '../components/PageHeader';
@@ -37,12 +40,18 @@ import { ParticipantDevices } from '../components/ParticipantDevices';
 import { useDeviceCounts } from '../hooks/useParticipantDevices';
 import { PeopleImportWizard } from '../components/peopleImport/PeopleImportWizard';
 import { ParticipantSources } from '../components/ParticipantSources';
+import { PeopleSyncBar } from '../components/directorySync/PeopleSyncBar';
+import { SyncResultModal, type SyncResult } from '../components/directorySync/SyncResultModal';
+import { fromDirectory, sourceOf } from '../domain/directorySync';
+import { useSources, useSyncPerson } from '../hooks/useParticipantSources';
+import { errorMessage } from '../services/shared/errors';
 import { PeopleSwitchOver } from '../components/PeopleSwitchOver';
 import { EmptyState, ErrorState, TableLoadingState } from '../components/state';
 import {
   STANDING_LABELS,
   standingOf,
   type Participant,
+  type ParticipantSource,
 } from '../domain/participantImport';
 import { hasRole } from '../domain/access';
 import { MIN_PASSWORD_LENGTH } from '../domain/password';
@@ -56,6 +65,8 @@ import {
   useSetParticipantPassword,
 } from '../hooks/useParticipants';
 import { useTranslation } from '../i18n/context';
+
+dayjs.extend(relativeTime);
 
 const COLUMNS = 5;
 
@@ -122,6 +133,21 @@ export function ParticipantList({ tab = 'people', onTab = () => {} }: { tab?: Pe
   // The person whose managers and reports are open.
   const [chainOf, setChainOf] = useState<string | null>(null);
   const [importOpen, setImportOpen] = useState(false);
+  // Directories are an administrator's: only they see where people came from
+  // and can sync one person now.
+  const sources = useSources();
+  const directories = isAdmin ? sources.data?.sources ?? [] : [];
+  const syncPerson = useSyncPerson();
+  const [syncResult, setSyncResult] = useState<SyncResult | null>(null);
+  const syncNow = async (person: Participant, sourceId: string) => {
+    const name = person.display_name || person.username;
+    try {
+      const summary = await syncPerson.mutateAsync({ sourceId, username: person.username });
+      setSyncResult({ title: name, summary });
+    } catch (err: unknown) {
+      notifications.show({ title: `${name} could not be synced`, message: errorMessage(err, 'Nothing was changed.'), color: 'red' });
+    }
+  };
 
   const listed: Participant[] = data?.participants ?? [];
   const pageInfo = data?.pageInfo;
@@ -197,6 +223,8 @@ export function ParticipantList({ tab = 'people', onTab = () => {} }: { tab?: Pe
         </Card>
       )}
 
+      {isAdmin && <PeopleSyncBar />}
+
       <Card withBorder radius="lg" p={0}>
         <Group p="md" justify="space-between">
           <TextInput
@@ -265,6 +293,7 @@ export function ParticipantList({ tab = 'people', onTab = () => {} }: { tab?: Pe
                           <Stack gap={0}>
                             <Text size="sm" fw={600}>{person.display_name || person.username}</Text>
                             <Text size="xs" c="dimmed" ff="monospace">{person.username}</Text>
+                            <SyncedFrom person={person} sources={directories} />
                           </Stack>
                         </Group>
                       </Table.Td>
@@ -274,9 +303,14 @@ export function ParticipantList({ tab = 'people', onTab = () => {} }: { tab?: Pe
                         <Group gap={4}>
                           {(person.roles ?? []).length === 0
                             ? <Text size="xs" c="dimmed">—</Text>
-                            : (person.roles ?? []).map((role) => (
-                                <Badge key={role} size="sm" variant="light" color="blue">{role}</Badge>
-                              ))}
+                            : (person.roles ?? []).map((role) =>
+                                fromDirectory(person, role) ? (
+                                  <Tooltip key={role} label="From the directory: its next sync can take it away">
+                                    <Badge size="sm" variant="outline" color="blue">{role}</Badge>
+                                  </Tooltip>
+                                ) : (
+                                  <Badge key={role} size="sm" variant="light" color="blue">{role}</Badge>
+                                ))}
                         </Group>
                       </Table.Td>
                       <Table.Td>
@@ -311,6 +345,21 @@ export function ParticipantList({ tab = 'people', onTab = () => {} }: { tab?: Pe
                       )}
                       <Table.Td ta="right">
                         <Group gap={4} justify="flex-end" wrap="nowrap">
+                          {(() => {
+                            const source = sourceOf(person, directories);
+                            return source ? (
+                              <Tooltip label={`Read ${person.display_name || person.username} from ${source.name} now`}>
+                                <ActionIcon
+                                  variant="subtle"
+                                  aria-label={`Sync ${person.display_name || person.username} now`}
+                                  loading={syncPerson.isPending && syncPerson.variables?.username === person.username}
+                                  onClick={() => syncNow(person, source.id)}
+                                >
+                                  <RefreshCw size={16} />
+                                </ActionIcon>
+                              </Tooltip>
+                            ) : null;
+                          })()}
                           <Tooltip label="Set the password they sign in to their tasks with">
                             <ActionIcon
                               variant="subtle"
@@ -449,6 +498,7 @@ export function ParticipantList({ tab = 'people', onTab = () => {} }: { tab?: Pe
         control that will only ever say no.
       */}
       {isAdmin && <ParticipantSources />}
+      <SyncResultModal result={syncResult} onClose={() => setSyncResult(null)} />
       </Stack>
         </Tabs.Panel>
       </Tabs>
@@ -546,6 +596,17 @@ export function ParticipantList({ tab = 'people', onTab = () => {} }: { tab?: Pe
  * A person's main position: the title and unit, who they report to, and how
  * many other positions they hold. Without positions, the teams they are in.
  */
+/** Which directory last wrote somebody, and when; nothing for somebody added by hand. */
+function SyncedFrom({ person, sources }: { person: Participant; sources: ParticipantSource[] }) {
+  const source = sourceOf(person, sources);
+  if (!source) return null;
+  return (
+    <Text size="xs" c="dimmed">
+      From {source.name}{person.synced_at ? ` · synced ${dayjs(person.synced_at).fromNow()}` : ''}
+    </Text>
+  );
+}
+
 function PositionCell({ person }: { person: Participant }) {
   const main = mainPosition(person.positions);
   const others = (person.positions ?? []).filter((position) => position.held && position !== main).length;

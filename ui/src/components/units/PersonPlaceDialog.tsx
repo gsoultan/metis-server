@@ -86,6 +86,11 @@ function PlaceDialog({ person, onClose }: { person: Participant; onClose: () => 
                       <Text size="sm" fw={600}>{position.group_name}</Text>
                       {position.head && <Badge size="xs" variant="light" color="indigo">Head</Badge>}
                       {!position.held && <Badge size="xs" variant="light" color="orange">Ended</Badge>}
+                      {position.from_directory && (
+                        <Tooltip label="The directory gave this position: its next sync moves or ends it">
+                          <Badge size="xs" variant="outline" color="gray">From directory</Badge>
+                        </Tooltip>
+                      )}
                     </Group>
                   </Table.Td>
                   <Table.Td><Text size="sm">{position.title || '—'}</Text></Table.Td>
@@ -179,6 +184,11 @@ function PlaceDialog({ person, onClose }: { person: Participant; onClose: () => 
           clearable
           comboboxProps={{ withinPortal: true }}
         />
+        {(person.directory_roles ?? []).length > 0 && (
+          <Text size="xs" c="dimmed">
+            From the directory: {(person.directory_roles ?? []).join(', ')}. Its next sync gives these back if taken away here.
+          </Text>
+        )}
         <Group justify="flex-end">
           <Button variant="default" onClick={onClose}>Close</Button>
           <Button

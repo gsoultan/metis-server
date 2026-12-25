@@ -57,6 +57,8 @@ export interface PersonPosition {
   valid_from?: string;
   valid_until?: string;
   held: boolean;
+  /** A directory sync gave this position: its next sync moves or ends it. */
+  from_directory?: boolean;
 }
 
 /** What a position is set to. */
