@@ -29,7 +29,7 @@ function elementsIn(node: ReactNode): ReactElement<Record<string, unknown>>[] {
 }
 
 /** The pieces of the panel that are read by calling them: they use no hooks. */
-const OWN_PIECES = new Set(['FilterRow', 'FilterValues']);
+const OWN_PIECES = new Set(['FilterRow', 'FilterValues', 'ConditionRow']);
 
 function fieldsFor(settings: Record<string, unknown>, personFields?: PersonField[]) {
   const written: Partial<BPMNNodeData>[] = [];
@@ -95,6 +95,27 @@ describe('who does a user step, as one list of filters', () => {
     (byName(elements, 'Test of filter 1')?.props.onChange as (value: string) => void)('starters_manager');
     expect((written[0].people_match as { where: unknown[] }).where).toEqual([
       { field: 'username', op: 'same_as_starter', starter_field: 'reports_to' },
+    ]);
+  });
+
+  it("offers every one of the project's person fields, of every kind, beside Title and Reports to", () => {
+    const every: PersonField[] = [
+      { key: 'department', label: 'Department', kind: 'text' },
+      { key: 'grade', label: 'Grade', kind: 'choice', options: ['Staff', 'Manager'] },
+      { key: 'remote', label: 'Remote', kind: 'yes_no' },
+      { key: 'buddy', label: 'Buddy', kind: 'person' },
+      { key: 'limit', label: 'Approval limit', kind: 'number' },
+    ];
+    const rule = { where: [{ field: 'department', op: 'is', value: 'Sales' }] };
+    const picker = byName(fieldsFor({ people_match: rule }, every).elements, 'Field of condition 1');
+    expect((picker?.props.data as { value: string }[]).map((option) => option.value)).toEqual([
+      'title',
+      'reports_to',
+      'department',
+      'grade',
+      'remote',
+      'buddy',
+      'limit',
     ]);
   });
 
