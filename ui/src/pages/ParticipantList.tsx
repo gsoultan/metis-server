@@ -15,7 +15,7 @@ import {
   ThemeIcon,
   Tooltip,
 } from '@mantine/core';
-import { IdCard, KeyRound, Network, Plane, Search, Trash2, Upload, UserCheck, UserCircle, UserX, Users, UsersRound } from 'lucide-react';
+import { Eraser, IdCard, KeyRound, Network, Plane, Search, Trash2, Upload, UserCheck, UserCircle, UserX, Users, UsersRound } from 'lucide-react';
 import { useDebouncedValue } from '@mantine/hooks';
 import { useState } from 'react';
 
@@ -34,6 +34,7 @@ import { useDeviceCounts } from '../hooks/useParticipantDevices';
 import { PeopleImportWizard } from '../components/peopleImport/PeopleImportWizard';
 import { ParticipantSources } from '../components/ParticipantSources';
 import { PeopleSwitchOver } from '../components/PeopleSwitchOver';
+import { PeopleCleanUp } from '../components/PeopleCleanUp';
 import { EmptyState, ErrorState, TableLoadingState } from '../components/state';
 import {
   STANDING_LABELS,
@@ -115,6 +116,7 @@ export function ParticipantList() {
   // The person whose managers and reports are open.
   const [chainOf, setChainOf] = useState<string | null>(null);
   const [importOpen, setImportOpen] = useState(false);
+  const [cleanUpOpen, setCleanUpOpen] = useState(false);
 
   const listed: Participant[] = data?.participants ?? [];
   const pageInfo = data?.pageInfo;
@@ -149,14 +151,22 @@ export function ParticipantList() {
         title={t('page.people.title')}
         description={t('page.people.subtitle')}
         actions={
-          <Button
-            variant="filled"
-            color="indigo"
-            leftSection={<Upload size={16} />}
-            onClick={() => setImportOpen(true)}
-          >
-            Import
-          </Button>
+          <Group gap="sm">
+            {/* The engine refuses anybody below a designer; hiding it spares them a button that only says no. */}
+            {isDesigner && (
+              <Button variant="default" leftSection={<Eraser size={16} />} onClick={() => setCleanUpOpen(true)}>
+                Clean up
+              </Button>
+            )}
+            <Button
+              variant="filled"
+              color="indigo"
+              leftSection={<Upload size={16} />}
+              onClick={() => setImportOpen(true)}
+            >
+              Import
+            </Button>
+          </Group>
         }
       />
 
@@ -509,6 +519,8 @@ export function ParticipantList() {
       <ParticipantAway person={awayPerson} onClose={() => setAwayFor(null)} />
       <ParticipantChain person={chainPerson} onClose={() => setChainOf(null)} />
       <ParticipantDevices person={devicesOf} onClose={() => setDevicesOf(null)} />
+
+      <PeopleCleanUp opened={cleanUpOpen} onClose={() => setCleanUpOpen(false)} />
 
       <PeopleImportWizard
         opened={importOpen}

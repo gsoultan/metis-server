@@ -374,6 +374,28 @@ export const participantService = {
     raiseIfRefused(response);
   },
 
+  /** The project's people, each with what in the project still needs them. */
+  async listParticipantUses(projectId: string, signal?: AbortSignal): Promise<PersonUsage[]> {
+    const response = await requestJSON<{ people?: PersonUsage[]; err?: string }>(
+      `/participants/uses?project_id=${encodeURIComponent(projectId)}`,
+      { signal },
+    );
+    return raiseIfRefused(response).people ?? [];
+  },
+
+  /**
+   * Takes the named people out of the project's People if nothing needs them
+   * now. The engine reads that again, so anybody needed since is kept.
+   */
+  async cleanUpParticipants(projectId: string, ids: string[], signal?: AbortSignal): Promise<PeopleCleanUp> {
+    const response = await requestJSON<{ result?: PeopleCleanUp; err?: string }>("/participants/clean-up", {
+      method: "POST",
+      body: { project_id: projectId, ids },
+      signal,
+    });
+    return raiseIfRefused(response).result ?? { removed: [] };
+  },
+
   /** Adds the named gaps to the project's People, from the organization's Users and groups. */
   async fillDirectoryGaps(projectId: string, people: string[], groups: string[], signal?: AbortSignal): Promise<DirectoryGapImport> {
     const response = await requestJSON<{ result?: DirectoryGapImport; err?: string }>("/participants/gaps/fill", {
@@ -384,6 +406,39 @@ export const participantService = {
     return raiseIfRefused(response).result ?? { people: 0, groups: 0 };
   },
 };
+
+/** One thing in a project that still needs a person. */
+export interface PersonUse {
+  /** open_task, model, decision, person (somebody whose field names them) or run (unfinished, started by them). */
+  kind: "open_task" | "model" | "decision" | "person" | "run";
+  /** The model or decision key, or the other person's username. */
+  name?: string;
+  /** How many, for open tasks and runs. */
+  count?: number;
+}
+
+/** One of a project's people and what still needs them; nothing means they can be cleaned up. */
+export interface PersonUsage {
+  id: string;
+  username: string;
+  display_name?: string;
+  active: boolean;
+  uses: PersonUse[];
+}
+
+/** Somebody a clean-up left in People, and why. */
+export interface KeptPerson {
+  id: string;
+  username?: string;
+  why: string;
+  uses?: PersonUse[];
+}
+
+/** What a clean-up did. */
+export interface PeopleCleanUp {
+  removed: string[];
+  kept?: KeptPerson[];
+}
 
 /** A name a project's work uses that its People directory does not have. */
 export interface DirectoryGap {

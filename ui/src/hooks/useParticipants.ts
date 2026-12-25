@@ -6,7 +6,8 @@ import { useAppStore } from '../store/useAppStore';
 import type { Away, ImportSummary } from '../domain/participantImport';
 import type { ImportCheck } from '../domain/peopleImportCheck';
 import { errorMessage } from '../services/shared/errors';
-import type { HeldWork, ParticipantsPageQuery } from '../services/domains/participantService';
+import type { HeldWork, ParticipantsPageQuery, PeopleCleanUp } from '../services/domains/participantService';
+import { batches, mergeCleanUps } from '../domain/peopleCleanUp';
 
 type ParticipantsResult = Awaited<ReturnType<typeof processService.listParticipants>>;
 
@@ -258,6 +259,51 @@ export const useFillDirectoryGaps = () => {
       notifications.show({
         title: 'Nothing was added',
         message: errorMessage(error, 'The directory is unchanged.'),
+        color: 'red',
+      });
+    },
+  });
+};
+
+/**
+ * The project's people, each with what still needs them. Read only when the
+ * clean-up is open: it reads every open task, live model and decision table.
+ */
+export const useParticipantUses = (enabled: boolean) => {
+  const currentProjectId = useAppStore((state) => state.currentProjectId);
+  const token = useAppStore((state) => state.token);
+  return useQuery({
+    queryKey: ['participants', currentProjectId, 'uses'],
+    queryFn: ({ signal }) =>
+      currentProjectId ? processService.listParticipantUses(currentProjectId, signal) : Promise.resolve([]),
+    enabled: enabled && !!currentProjectId && !!token,
+    retry: false,
+  });
+};
+
+/**
+ * Takes people nothing needs out of the project's People, a batch at a time.
+ * The engine checks each again, so anybody needed since is kept and said why.
+ */
+export const useCleanUpParticipants = () => {
+  const queryClient = useQueryClient();
+  const currentProjectId = useAppStore((state) => state.currentProjectId);
+  return useMutation<PeopleCleanUp, Error, string[]>({
+    mutationFn: async (ids) => {
+      if (!currentProjectId) throw new Error('No project selected');
+      let result: PeopleCleanUp = { removed: [] };
+      for (const batch of batches(ids)) {
+        result = mergeCleanUps(result, await processService.cleanUpParticipants(currentProjectId, batch));
+      }
+      return result;
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ['participants', currentProjectId] });
+    },
+    onError: (error: unknown) => {
+      notifications.show({
+        title: 'The clean-up stopped',
+        message: errorMessage(error, 'People removed before it stopped stay removed; the rest are unchanged.'),
         color: 'red',
       });
     },
