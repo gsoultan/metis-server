@@ -1,11 +1,11 @@
-import { Alert, Badge, Button, Card, Center, Container, Group, Loader, Paper, PasswordInput, Stack, Text, TextInput, Title } from '@mantine/core';
+import { Alert, Badge, Button, Card, Center, Container, Group, Loader, Paper, PasswordInput, Select, Stack, Text, TextInput, Title } from '@mantine/core';
 import { AlertCircle, CheckCircle2, LogOut } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { PersonDevices } from '../components/PersonDevices';
 import { PersonKeys } from '../components/PersonKeys';
 import { TaskForm } from '../components/TaskForm';
 import { useTranslation } from '../i18n/context';
-import { actionsFor, peopleService, PeopleSessionEnded, type PeopleSession, type PersonTask } from '../services/domains/peopleService';
+import { actionsFor, peopleService, PeopleSessionEnded, type PeopleSession, type PersonProject, type PersonTask } from '../services/domains/peopleService';
 import { clearPeopleSession, projectFromSearch, readPeopleSession, savePeopleSession } from '../services/domains/peopleSession';
 import { errorMessage } from '../services/shared/errors';
 
@@ -115,12 +115,35 @@ function Inbox({ session, onSignOut, onEnded }: { session: PeopleSession; onSign
   const [openID, setOpenID] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const who = session.person.display_name || session.person.username;
+  // The projects that give this person work. One sign-in reaches every
+  // project of every organization that shares them; with only the home
+  // project there is nothing to choose and no choice is shown.
+  const [projects, setProjects] = useState<PersonProject[]>([]);
+  const [projectID, setProjectID] = useState<string>(session.person.project_id);
+  // Bumped after a task is claimed, released or done, so the waiting counts
+  // beside each project are read again.
+  const [projectsRead, setProjectsRead] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    peopleService
+      .listProjects(session.token, controller.signal)
+      .then((found) => {
+        if (!controller.signal.aborted) setProjects(found);
+      })
+      .catch((failure) => {
+        if (failure instanceof PeopleSessionEnded) onEnded();
+        // Otherwise the inbox stays on the home project, as it was before
+        // a person could be shared.
+      });
+    return () => controller.abort();
+  }, [session.token, onEnded, projectsRead]);
 
   // Reads the list and says what to show; null when the session is over.
   const fetchTasks = useCallback(
     async (signal?: AbortSignal): Promise<Load | null> => {
       try {
-        return { kind: 'ready', tasks: await peopleService.listTasks(session.token, signal) };
+        return { kind: 'ready', tasks: await peopleService.listTasks(session.token, signal, projectID) };
       } catch (failure) {
         if (failure instanceof PeopleSessionEnded) {
           return null;
@@ -128,7 +151,7 @@ function Inbox({ session, onSignOut, onEnded }: { session: PeopleSession; onSign
         return { kind: 'failed', message: errorMessage(failure, t('people.inbox.loadFailed')) };
       }
     },
-    [session.token, t],
+    [session.token, projectID, t],
   );
 
   const show = useCallback(
@@ -152,7 +175,10 @@ function Inbox({ session, onSignOut, onEnded }: { session: PeopleSession; onSign
     return () => controller.abort();
   }, [fetchTasks, show]);
 
-  const refresh = async () => show(await fetchTasks());
+  const refresh = async () => {
+    show(await fetchTasks());
+    setProjectsRead((read) => read + 1);
+  };
 
   const open = load.kind === 'ready' ? load.tasks.find((task) => task.id === openID) : undefined;
 
@@ -169,6 +195,28 @@ function Inbox({ session, onSignOut, onEnded }: { session: PeopleSession; onSign
           {t('people.inbox.signOut')}
         </Button>
       </Group>
+      {projects.length > 1 && !open && (
+        <Select
+          label={t('people.inbox.project')}
+          data={projects.map((project) => ({
+            value: project.id,
+            label: t('people.inbox.projectOption', {
+              project: project.name,
+              organization: project.organization.name,
+              open: String(project.open),
+            }),
+          }))}
+          value={projectID}
+          onChange={(value) => {
+            if (!value || value === projectID) return;
+            setLoad({ kind: 'loading' });
+            setProjectID(value);
+          }}
+          allowDeselect={false}
+          maw={420}
+          comboboxProps={{ withinPortal: true }}
+        />
+      )}
       {notice && (
         <Alert color="teal" icon={<CheckCircle2 size={18} />} withCloseButton onClose={() => setNotice(null)}>
           {notice}

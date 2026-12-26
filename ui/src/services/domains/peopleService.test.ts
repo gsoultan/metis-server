@@ -46,6 +46,26 @@ describe('the People routes', () => {
     expect((seen[0].init.headers as Record<string, string>).Authorization).toBe('Bearer v4.local.person');
   });
 
+  it('ask for the tasks of the project chosen, and the home project when none is', async () => {
+    answer = new Response(JSON.stringify({ tasks: [] }), { status: 200 });
+    await peopleService.listTasks('t', undefined, 'p 2');
+    await peopleService.listTasks('t');
+    expect(seen[0].url).toEndWith('/people/tasks?project_id=p%202');
+    expect(seen[1].url).toEndWith('/people/tasks');
+  });
+
+  it('list the projects that give the person work', async () => {
+    const project = { id: 'p1', name: 'Payroll', organization: { id: 'o', name: 'Acme' }, home: true, open: 2 };
+    answer = new Response(JSON.stringify({ projects: [project] }), { status: 200 });
+    expect(await peopleService.listProjects('t')).toEqual([project]);
+    expect(seen[0].url).toEndWith('/people/projects');
+  });
+
+  it('read an engine without the projects route as the home project alone', async () => {
+    answer = new Response(JSON.stringify({ error: 'not found' }), { status: 404 });
+    expect(await peopleService.listProjects('t')).toEqual([]);
+  });
+
   it('say the session is over when the token is refused', async () => {
     answer = new Response(JSON.stringify({ error: 'unauthorized' }), { status: 401 });
     await expect(peopleService.listTasks('v4.local.old')).rejects.toBeInstanceOf(PeopleSessionEnded);
