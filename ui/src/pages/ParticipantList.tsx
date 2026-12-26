@@ -16,7 +16,7 @@ import {
   ThemeIcon,
   Tooltip,
 } from '@mantine/core';
-import { BadgeCheck, Briefcase, FolderTree, IdCard, KeyRound, ListChecks, Network, Plane, RefreshCw, Search, Trash2, Upload, UserCheck, UserCircle, UserX, Users } from 'lucide-react';
+import { BadgeCheck, Briefcase, Eraser, FolderTree, IdCard, KeyRound, ListChecks, Network, Plane, RefreshCw, Search, Trash2, Upload, UserCheck, UserCircle, UserX, Users } from 'lucide-react';
 import { useDebouncedValue } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
 import dayjs from 'dayjs';
@@ -46,6 +46,7 @@ import { fromDirectory, sourceOf } from '../domain/directorySync';
 import { useSources, useSyncPerson } from '../hooks/useParticipantSources';
 import { errorMessage } from '../services/shared/errors';
 import { PeopleSwitchOver } from '../components/PeopleSwitchOver';
+import { PeopleCleanUp } from '../components/PeopleCleanUp';
 import { EmptyState, ErrorState, TableLoadingState } from '../components/state';
 import {
   STANDING_LABELS,
@@ -133,6 +134,7 @@ export function ParticipantList({ tab = 'people', onTab = () => {} }: { tab?: Pe
   // The person whose managers and reports are open.
   const [chainOf, setChainOf] = useState<string | null>(null);
   const [importOpen, setImportOpen] = useState(false);
+  const [cleanUpOpen, setCleanUpOpen] = useState(false);
   // Directories are an administrator's: only they see where people came from
   // and can sync one person now.
   const sources = useSources();
@@ -182,14 +184,22 @@ export function ParticipantList({ tab = 'people', onTab = () => {} }: { tab?: Pe
         title={t('page.people.title')}
         description={t('page.people.subtitle')}
         actions={
-          <Button
-            variant="filled"
-            color="indigo"
-            leftSection={<Upload size={16} />}
-            onClick={() => setImportOpen(true)}
-          >
-            Import
-          </Button>
+          <Group gap="sm">
+            {/* The engine refuses anybody below a designer; hiding it spares them a button that only says no. */}
+            {isDesigner && (
+              <Button variant="default" leftSection={<Eraser size={16} />} onClick={() => setCleanUpOpen(true)}>
+                Clean up
+              </Button>
+            )}
+            <Button
+              variant="filled"
+              color="indigo"
+              leftSection={<Upload size={16} />}
+              onClick={() => setImportOpen(true)}
+            >
+              Import
+            </Button>
+          </Group>
         }
       />
 
@@ -581,6 +591,8 @@ export function ParticipantList({ tab = 'people', onTab = () => {} }: { tab?: Pe
       <ParticipantAway person={awayPerson} onClose={() => setAwayFor(null)} />
       <ParticipantChain person={chainPerson} onClose={() => setChainOf(null)} />
       <ParticipantDevices person={devicesOf} onClose={() => setDevicesOf(null)} />
+
+      <PeopleCleanUp opened={cleanUpOpen} onClose={() => setCleanUpOpen(false)} />
 
       <PeopleImportWizard
         opened={importOpen}
