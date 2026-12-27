@@ -1,11 +1,13 @@
 import { Alert, Badge, Button, Checkbox, Group, SegmentedControl, Stack, Table, Text, TextInput } from '@mantine/core';
 import { AlertTriangle, Download, Search } from 'lucide-react';
-import { useState, useTransition } from 'react';
+import { Fragment, useState, useTransition } from 'react';
 
 import {
   OUTCOME_LABELS,
   countOf,
+  linesOf,
   openTasksOnRenames,
+  positionText,
   refusedCount,
   refusedRowsCsv,
   visibleRows,
@@ -149,7 +151,7 @@ export function CheckStep({ check, moveOpenTasks, onMoveOpenTasks, decidedLines,
         <Table stickyHeader striped highlightOnHover verticalSpacing={6} fz="sm">
           <Table.Thead>
             <Table.Tr>
-              <Table.Th w={60}>Line</Table.Th>
+              <Table.Th w={60}>Lines</Table.Th>
               <Table.Th w={130}>Result</Table.Th>
               <Table.Th>Username</Table.Th>
               <Table.Th>External ID</Table.Th>
@@ -159,27 +161,43 @@ export function CheckStep({ check, moveOpenTasks, onMoveOpenTasks, decidedLines,
           </Table.Thead>
           <Table.Tbody>
             {rows.slice(0, SHOWN).map((row) => (
-              <Table.Tr key={`${row.line}-${row.outcome}`}>
-                <Table.Td c="dimmed" ff="monospace">{row.line}</Table.Td>
-                <Table.Td>
-                  <Badge variant="light" color={OUTCOME_LABELS[row.outcome]?.colour ?? 'gray'} styles={{ label: { overflow: 'visible' } }} title={OUTCOME_LABELS[row.outcome]?.hint}>
-                    {OUTCOME_LABELS[row.outcome]?.label ?? row.outcome}
-                  </Badge>
-                </Table.Td>
-                <Table.Td fw={600}>{row.username || '—'}</Table.Td>
-                <Table.Td ff="monospace">{row.external_id || '—'}</Table.Td>
-                <Table.Td c={row.outcome === 'invalid' || row.outcome === 'conflict' ? 'red' : 'dimmed'}>
-                  {row.detail || (row.display_name ? `${row.display_name}${row.email ? `, ${row.email}` : ''}` : '')}
-                </Table.Td>
-                <Table.Td>
-                  {row.outcome === 'confirm' && row.candidate && (
-                    <Button size="compact-xs" variant="outline" color="orange" onClick={() => onConfirm(row.line)}>Confirm</Button>
-                  )}
-                  {row.outcome !== 'confirm' && decidedLines.has(row.line) && (
-                    <Button size="compact-xs" variant="default" onClick={() => onConfirm(row.line)}>Change</Button>
-                  )}
-                </Table.Td>
-              </Table.Tr>
+              <Fragment key={`${row.line}-${row.outcome}`}>
+                <Table.Tr>
+                  <Table.Td c="dimmed" ff="monospace">{linesOf(row)}</Table.Td>
+                  <Table.Td>
+                    <Badge variant="light" color={OUTCOME_LABELS[row.outcome]?.colour ?? 'gray'} styles={{ label: { overflow: 'visible' } }} title={OUTCOME_LABELS[row.outcome]?.hint}>
+                      {OUTCOME_LABELS[row.outcome]?.label ?? row.outcome}
+                    </Badge>
+                  </Table.Td>
+                  <Table.Td fw={600}>{row.username || '—'}</Table.Td>
+                  <Table.Td ff="monospace">{row.external_id || '—'}</Table.Td>
+                  <Table.Td c={row.outcome === 'invalid' || row.outcome === 'conflict' ? 'red' : 'dimmed'}>
+                    {row.detail || (row.display_name ? `${row.display_name}${row.email ? `, ${row.email}` : ''}` : '')}
+                  </Table.Td>
+                  <Table.Td>
+                    {row.outcome === 'confirm' && row.candidate && (
+                      <Button size="compact-xs" variant="outline" color="orange" onClick={() => onConfirm(row.line)}>Confirm</Button>
+                    )}
+                    {row.outcome !== 'confirm' && decidedLines.has(row.line) && (
+                      <Button size="compact-xs" variant="default" onClick={() => onConfirm(row.line)}>Change</Button>
+                    )}
+                  </Table.Td>
+                </Table.Tr>
+                {(row.positions?.length ?? 0) > 1 &&
+                  row.positions?.map((position, i) => (
+                    <Table.Tr key={`${row.line}-position-${i}`}>
+                      <Table.Td c="dimmed" ff="monospace">{row.lines?.[i] ?? ''}</Table.Td>
+                      <Table.Td />
+                      <Table.Td colSpan={3}>
+                        <Group gap="xs" wrap="nowrap">
+                          <Text size="sm">{positionText(position)}</Text>
+                          {position.main && <Badge size="xs" variant="light" color="gray">Main</Badge>}
+                        </Group>
+                      </Table.Td>
+                      <Table.Td />
+                    </Table.Tr>
+                  ))}
+              </Fragment>
             ))}
             {rows.length === 0 && (
               <Table.Tr>

@@ -196,6 +196,28 @@ export interface CheckedRow {
   open_tasks?: number;
   /** For a row to confirm: the shared person it may be. */
   candidate?: SharedCandidate;
+  /** Every line that named the person, when the source lists them once per position. */
+  lines?: number[];
+  /** Where the rows place the person, the main position first. */
+  positions?: CheckedPosition[];
+}
+
+/** One position a checked person's rows give them. */
+export interface CheckedPosition {
+  unit: string;
+  title?: string;
+  reports_to?: string;
+  main?: boolean;
+}
+
+/** The source lines a checked person came from, as the table shows them. */
+export function linesOf(row: CheckedRow): string {
+  return (row.lines?.length ? row.lines : [row.line]).join(', ');
+}
+
+/** One position in words: "Payables, Director, reports to bo". */
+export function positionText(position: CheckedPosition): string {
+  return [position.unit, position.title, position.reports_to && `reports to ${position.reports_to}`].filter(Boolean).join(', ');
 }
 
 /** Somebody another organization shares with yours, whom a row may be. */

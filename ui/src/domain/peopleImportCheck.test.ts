@@ -2,6 +2,8 @@ import { describe, expect, test } from 'bun:test';
 
 import {
   confirmationsFor,
+  linesOf,
+  positionText,
   decisionKey,
   guessMapping,
   rowsToConfirm,
@@ -121,5 +123,17 @@ describe('confirming people shared with the organization', () => {
     const decisions = { [decisionKey(' Budi.S ')]: { row: toConfirm, candidate, same: true } };
     expect(Object.keys(decisions)).toEqual(['budi.s']);
     expect(confirmationsFor(decisions)).toEqual([{ username: 'Budi.S', person_id: 'p-1', same: true }]);
+  });
+});
+
+describe('a person listed once per position', () => {
+  test('shows every line that named them', () => {
+    expect(linesOf({ line: 2, outcome: 'new', lines: [2, 5] })).toBe('2, 5');
+    expect(linesOf({ line: 7, outcome: 'new' })).toBe('7');
+  });
+
+  test('says each position in words', () => {
+    expect(positionText({ unit: 'Payables', title: 'Director', reports_to: 'bo' })).toBe('Payables, Director, reports to bo');
+    expect(positionText({ unit: 'Finance', main: true })).toBe('Finance');
   });
 });
