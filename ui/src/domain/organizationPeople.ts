@@ -68,6 +68,8 @@ export interface OrganizationPerson {
   reports_to?: PersonRef;
   /** The projects whose people scope can give them work, by name. */
   projects?: ProjectRef[];
+  /** Their values for the organization's person fields that the caller may read, by key. */
+  fields?: Record<string, string>;
 }
 
 export interface ProjectRef {

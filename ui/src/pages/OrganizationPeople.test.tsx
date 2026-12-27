@@ -12,7 +12,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 
 import type { OrganizationPerson } from '../domain/organizationPeople';
 
-const stage: { people: OrganizationPerson[] } = { people: [] };
+const stage: { people: OrganizationPerson[]; fields: { key: string; label: string; kind: string }[] } = { people: [], fields: [] };
 
 const peopleHooks = await import('../hooks/useOrganizationPeople');
 mock.module('../hooks/useOrganizationPeople', () => ({
@@ -24,6 +24,12 @@ mock.module('../hooks/useOrganizationPeople', () => ({
     refetch: () => {},
   }),
   useOrganizationGroups: () => ({ data: [], isLoading: false, error: null }),
+}));
+
+const fieldHooks = await import('../hooks/usePersonFields');
+mock.module('../hooks/usePersonFields', () => ({
+  ...fieldHooks,
+  usePersonFields: () => ({ data: stage.fields, isLoading: false, error: null }),
 }));
 
 const { OrganizationPeople } = await import('./OrganizationPeople');
@@ -68,6 +74,17 @@ describe('the organization People page', () => {
     stage.people = [person('rina', { projects: ['A', 'B', 'C', 'D', 'E'].map(project) })];
     const html = render();
     expect(textOf(html)).toContain('+2 more : D, E');
+  });
+
+  it('shows the grade only when the organization keeps one', () => {
+    stage.people = [person('agus', { fields: { grade: 'Manager' } })];
+    stage.fields = [];
+    expect(textOf(render())).not.toContain('Manager');
+    stage.fields = [{ key: 'grade', label: 'Grade', kind: 'choice' }];
+    const text = textOf(render());
+    expect(text).toContain('Grade');
+    expect(text).toContain('Manager');
+    stage.fields = [];
   });
 
   it('marks nobody and nowhere, and an engine that sends neither', () => {

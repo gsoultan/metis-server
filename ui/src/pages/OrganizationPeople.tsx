@@ -12,10 +12,17 @@ import { hasRole } from '../domain/access';
 import { initials, isHead, personName, type OrganizationGroup, type ProjectRef } from '../domain/organizationPeople';
 import { PRIVILEGED_ROLE } from '../domain/roles';
 import { useOrganizationGroups, useOrganizationPeople } from '../hooks/useOrganizationPeople';
+import { usePersonFields } from '../hooks/usePersonFields';
 import { useViewerAccess } from '../hooks/useViewerAccess';
 import { useTranslation } from '../i18n/context';
 
 const COLUMNS = 6;
+
+/**
+ * The key of the person field the Grade column shows. The column is there
+ * only when the organization defines a field with this key.
+ */
+const GRADE_KEY = 'grade';
 
 /** How many projects a row names before the rest fold into "+N". */
 const PROJECTS_SHOWN = 3;
@@ -43,12 +50,14 @@ export function OrganizationPeople() {
   const [pageSize, setPageSize] = useState(25);
   const { data, isLoading, error, refetch } = useOrganizationPeople({ page, pageSize, search: sentQuery });
   const groupsQuery = useOrganizationGroups();
+  const fieldsQuery = usePersonFields();
   const [groupsOf, setGroupsOf] = useState<string | null>(null);
   const [sharing, setSharing] = useState<string | null>(null);
 
   const groups = useMemo(() => groupsQuery.data ?? [], [groupsQuery.data]);
   const byId = useMemo(() => new Map(groups.map((group) => [group.id, group])), [groups]);
   const people = data?.people ?? [];
+  const gradeField = fieldsQuery.data?.find((field) => field.key === GRADE_KEY);
   const pageInfo = data?.pageInfo;
   const total = pageInfo?.total ?? people.length;
   const pageCount = pageInfo ? Math.max(1, Math.ceil(pageInfo.total / pageInfo.pageSize)) : 1;
@@ -85,7 +94,7 @@ export function OrganizationPeople() {
           )}
         </Group>
 
-        {isLoading && <TableLoadingState columns={COLUMNS} />}
+        {isLoading && <TableLoadingState columns={gradeField ? COLUMNS + 1 : COLUMNS} />}
 
         {!isLoading && people.length === 0 && !sentQuery && (
           <EmptyState
@@ -104,13 +113,14 @@ export function OrganizationPeople() {
         )}
 
         {!isLoading && people.length > 0 && (
-          <Table.ScrollContainer minWidth={960}>
+          <Table.ScrollContainer minWidth={1040}>
             <Table verticalSpacing="sm" highlightOnHover>
               <Table.Thead>
                 <Table.Tr>
                   <Table.Th>Person</Table.Th>
                   <Table.Th>Groups</Table.Th>
                   <Table.Th>Reports to</Table.Th>
+                  {gradeField && <Table.Th>{gradeField.label}</Table.Th>}
                   <Table.Th>Works in projects</Table.Th>
                   <Table.Th>Standing</Table.Th>
                   <Table.Th ta="right">Actions</Table.Th>
@@ -148,12 +158,19 @@ export function OrganizationPeople() {
                           ? <Text size="sm">{personName(person.reports_to)}</Text>
                           : <Text size="xs" c="dimmed">—</Text>}
                       </Table.Td>
+                      {gradeField && (
+                        <Table.Td>
+                          {person.fields?.[GRADE_KEY]
+                            ? <Text size="sm">{person.fields[GRADE_KEY]}</Text>
+                            : <Text size="xs" c="dimmed">—</Text>}
+                        </Table.Td>
+                      )}
                       <Table.Td>
                         <PersonProjects projects={person.projects ?? []} shown={PROJECTS_SHOWN} />
                       </Table.Td>
                       <Table.Td>
                         <Group gap={4} wrap="nowrap">
-                          <Badge size="sm" variant="light" color={person.active ? 'green' : 'gray'}>
+                          <Badge size="sm" variant="light" color={person.active ? 'green' : 'gray'} miw="max-content">
                             {person.active ? 'Active' : 'Inactive'}
                           </Badge>
                           {person.shared_from && (
