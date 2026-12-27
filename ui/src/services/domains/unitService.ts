@@ -14,8 +14,10 @@ export interface NewUnit {
   parent_id?: string;
 }
 
-/** A move or a new type for a unit; set one of parent_id and to_top to move it. */
+/** A new name, a move or a new type for a unit; set one of parent_id and to_top to move it. */
 export interface UnitChange {
+  /** Renames the unit. Its old name is kept, so steps that name it still reach it. */
+  name?: string;
   kind?: string;
   parent_id?: string;
   to_top?: boolean;

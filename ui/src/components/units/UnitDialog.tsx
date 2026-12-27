@@ -4,6 +4,7 @@ import { useState } from 'react';
 
 import { MAX_UNIT_NAME_LENGTH, parentChoices, UNIT_KINDS, unitPath, type Unit } from '../../domain/units';
 import { useChangeUnit, useCreateUnit } from '../../hooks/useUnits';
+import { FormerNames } from './FormerNames';
 
 /** The most characters a unit's type keeps, as the engine allows. */
 const MAX_KIND_LENGTH = 40;
@@ -16,21 +17,22 @@ interface UnitDialogProps {
 }
 
 /**
- * Makes a unit, or moves one and changes its type.
+ * Makes a unit, or renames, moves or retypes one.
  *
  * A unit cannot be put inside itself or inside a unit within it: those are
  * not offered, and the engine refuses them too. A unit's name is what process
- * steps name it by, so it is set once.
+ * steps name it by, so a rename keeps the old name as a former name that
+ * still reaches the unit.
  */
 export function UnitDialog({ unit, units, onClose }: UnitDialogProps) {
-  const [name, setName] = useState('');
+  const [name, setName] = useState(unit?.name ?? '');
   const [parent, setParent] = useState<string | null>(unit?.parent_id ?? null);
   const [kind, setKind] = useState(unit?.kind ?? '');
   const [description, setDescription] = useState('');
   const create = useCreateUnit();
   const change = useChangeUnit();
   const saving = create.isPending || change.isPending;
-  const ready = unit ? true : name.trim() !== '';
+  const ready = name.trim() !== '';
 
   const save = () => {
     const done = (message: string) => {
@@ -39,16 +41,18 @@ export function UnitDialog({ unit, units, onClose }: UnitDialogProps) {
     };
     if (unit) {
       const moved = (parent ?? '') !== (unit.parent_id ?? '');
+      const renamed = name.trim() !== unit.name;
       change.mutate(
         {
           id: unit.id,
           change: {
+            ...(renamed ? { name: name.trim() } : {}),
             kind: kind.trim(),
             ...(moved && parent ? { parent_id: parent } : {}),
             ...(moved && !parent ? { to_top: true } : {}),
           },
         },
-        { onSuccess: () => done(`${unit.name} is saved.`) },
+        { onSuccess: () => done(renamed ? `${unit.name} is now ${name.trim()}.` : `${unit.name} is saved.`) },
       );
       return;
     }
@@ -64,7 +68,7 @@ export function UnitDialog({ unit, units, onClose }: UnitDialogProps) {
   };
 
   return (
-    <Modal opened onClose={onClose} radius="md" title={<Text fw={700}>{unit ? `Move ${unit.name}` : 'New unit'}</Text>}>
+    <Modal opened onClose={onClose} radius="md" title={<Text fw={700}>{unit ? `Change ${unit.name}` : 'New unit'}</Text>}>
       <form
         onSubmit={(event) => {
           event.preventDefault();
@@ -72,17 +76,22 @@ export function UnitDialog({ unit, units, onClose }: UnitDialogProps) {
         }}
       >
         <Stack gap="md">
-          {!unit && (
-            <TextInput
-              label="Name"
-              description="What steps offer work to. It cannot be changed later."
-              placeholder="e.g. Accounting"
-              value={name}
-              onChange={(event) => setName(event.currentTarget.value)}
-              maxLength={MAX_UNIT_NAME_LENGTH}
-              required
-              data-autofocus
-            />
+          <TextInput
+            label="Name"
+            description={
+              unit
+                ? 'What steps offer work to. Steps that use the old name still reach this unit after a rename.'
+                : 'What steps offer work to.'
+            }
+            placeholder="e.g. Accounting"
+            value={name}
+            onChange={(event) => setName(event.currentTarget.value)}
+            maxLength={MAX_UNIT_NAME_LENGTH}
+            required
+            data-autofocus
+          />
+          {unit && (
+            <FormerNames owner={{ kind: 'unit', id: unit.id }} current={unit.name} names={unit.former_names ?? []} canChange />
           )}
           <Select
             label="Inside"

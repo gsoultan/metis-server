@@ -13,6 +13,7 @@ import {
   type OrganizationPerson,
 } from '../../domain/organizationPeople';
 import { useRemoveOrganizationGroupMember, useSetOrganizationGroupMember } from '../../hooks/useOrganizationPeople';
+import { FormerNames } from '../units/FormerNames';
 
 const ROLE_OPTIONS = [
   { value: 'member', label: 'Member' },
@@ -80,6 +81,8 @@ function PersonGroups({ person, groups, canChange }: { person: OrganizationPerso
           </Text>
         )}
       </Stack>
+
+      <FormerNames owner={{ kind: 'person', id: person.id }} current={name} names={person.former_names ?? []} canChange={canChange} />
 
       <Stack gap="xs">
         <Group justify="space-between">

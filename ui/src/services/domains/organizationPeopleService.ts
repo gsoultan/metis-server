@@ -1,5 +1,6 @@
 import { requestJSON } from "../shared/rest";
 import type {
+  FormerNameOwner,
   GroupChange,
   GroupMember,
   GroupRole,
@@ -70,6 +71,18 @@ export const organizationPeopleService = {
       { method: "PATCH", body: change },
     );
     return response.group;
+  },
+
+  /**
+   * Lets a former name go: steps that name it reach nobody after this, and
+   * someone else can be given it.
+   */
+  async forgetFormerName(organizationId: string, owner: FormerNameOwner, name: string) {
+    const base = owner.kind === "unit" ? "/people-groups/" : "/people/";
+    await requestJSON<unknown>(
+      organizationPath(organizationId, `${base}${encodeURIComponent(owner.id)}/former-names/${encodeURIComponent(name)}`),
+      { method: "DELETE" },
+    );
   },
 
   async deleteOrganizationGroup(organizationId: string, groupId: string) {

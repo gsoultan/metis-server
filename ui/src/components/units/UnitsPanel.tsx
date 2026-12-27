@@ -13,7 +13,7 @@ import {
   ThemeIcon,
   Tooltip,
 } from '@mantine/core';
-import { AlertTriangle, Building2, FolderTree, MoveRight, Plus, Trash2, Users } from 'lucide-react';
+import { AlertTriangle, Building2, FolderTree, Pencil, Plus, Trash2, Users } from 'lucide-react';
 import { useState } from 'react';
 
 import { flatTree, personName, unitTree, type Unit, type UnitNode } from '../../domain/units';
@@ -144,6 +144,9 @@ function UnitList({ nodes, canChange, onOpen, onMove, onDelete }: UnitListProps)
                   {children.length > 0 && (
                     <Text size="xs" c="dimmed">{children.length} inside</Text>
                   )}
+                  {(unit.former_names ?? []).length > 0 && (
+                    <Text size="xs" c="dimmed">{`formerly ${(unit.former_names ?? []).join(', ')}`}</Text>
+                  )}
                 </Group>
               </Table.Td>
               <Table.Td>
@@ -161,9 +164,9 @@ function UnitList({ nodes, canChange, onOpen, onMove, onDelete }: UnitListProps)
               <Table.Td>
                 {canChange && (
                   <Group justify="flex-end" gap="xs" wrap="nowrap">
-                    <Tooltip label="Move it, or change its type">
-                      <ActionIcon variant="subtle" aria-label={`Move ${unit.name}`} onClick={() => onMove(unit)}>
-                        <MoveRight size={14} />
+                    <Tooltip label="Rename it, move it or change its type">
+                      <ActionIcon variant="subtle" aria-label={`Change ${unit.name}`} onClick={() => onMove(unit)}>
+                        <Pencil size={14} />
                       </ActionIcon>
                     </Tooltip>
                     <Tooltip label="Delete the unit; the units inside it move up">

@@ -30,6 +30,8 @@ export interface OrganizationGroup {
   /** People in the group itself, not in the groups inside it. */
   members: number;
   heads?: PersonRef[];
+  /** Names it had before it was renamed. Steps that name one still reach it. */
+  former_names?: string[];
 }
 
 export interface NewGroup {
@@ -41,6 +43,8 @@ export interface NewGroup {
 
 /** A change to a group: a field left out stays as it is. */
 export interface GroupChange {
+  /** Renames it. Its old name is kept, so steps that name it still reach it. */
+  name?: string;
   kind?: string;
   parent_id?: string;
   to_top?: boolean;
@@ -64,6 +68,8 @@ export interface OrganizationPerson {
   main_group?: string;
   /** Set for somebody whose home is another organization that shares them. */
   shared_from?: OrganizationRef;
+  /** Usernames they had before an import or a sync renamed them. Steps that name one still reach them. */
+  former_names?: string[];
 }
 
 export interface PersonShare {
@@ -202,4 +208,10 @@ export function shareEndingMessage(ending: ShareEnding): string {
   if (ending.projects > 0) parts.push(`${ending.projects} ${ending.projects === 1 ? 'project' : 'projects'}`);
   const leaves = parts.length > 0 ? ` leaves ${parts.join(' and ')} of ${ending.share.to.name}, and` : '';
   return `${name}${leaves} stops getting work from ${ending.share.to.name}. ${ending.share.from.name} keeps everything of its own.`;
+}
+
+/** Whose former name it is: a unit's, or a person's username. */
+export interface FormerNameOwner {
+  kind: 'unit' | 'person';
+  id: string;
 }
