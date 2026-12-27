@@ -69,6 +69,10 @@ describe('a checked import', () => {
     expect(renamesHoldingTasks(check)).toBe(1);
   });
 
+  test('counts a row shared from another organization as written', () => {
+    expect(writableCount({ ...check, counts: { ...check.counts, shared: 2 } })).toBe(4);
+  });
+
   test('filters by outcome, by refused, and by search across the identifiers', () => {
     expect(visibleRows(rows, 'refused', '').map((row) => row.line)).toEqual([4, 5]);
     expect(visibleRows(rows, 'all', '1002').map((row) => row.line)).toEqual([3]);

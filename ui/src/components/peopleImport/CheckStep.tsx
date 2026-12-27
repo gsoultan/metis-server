@@ -25,7 +25,10 @@ type Filter = Outcome | 'all' | 'refused';
 /** Rows drawn at once. The counts above the table always cover every row. */
 const SHOWN = 200;
 
-const STAT_ORDER: Outcome[] = ['new', 'update', 'linked', 'renamed', 'unchanged'];
+const STAT_ORDER: Outcome[] = ['new', 'update', 'linked', 'renamed', 'shared', 'unchanged'];
+
+/** Outcomes most sources never have, shown only when a row does. */
+const SHOWN_WHEN_PRESENT: ReadonlySet<Outcome> = new Set(['shared']);
 
 /**
  * Step three: what importing would do, row by row, before anything is written.
@@ -41,6 +44,7 @@ export function CheckStep({ check, moveOpenTasks, onMoveOpenTasks }: CheckStepPr
   const refused = refusedCount(check);
   const openTasks = openTasksOnRenames(check);
   const rows = visibleRows(check.rows, filter, shownSearch);
+  const shows = (outcome: Outcome) => !SHOWN_WHEN_PRESENT.has(outcome) || countOf(check, outcome) > 0;
 
   const download = () => {
     const blob = new Blob([refusedRowsCsv(check.rows)], { type: 'text/csv;charset=utf-8' });
@@ -54,7 +58,7 @@ export function CheckStep({ check, moveOpenTasks, onMoveOpenTasks }: CheckStepPr
   return (
     <Stack gap="md">
       <div className={classes.stats}>
-        {STAT_ORDER.map((outcome) => (
+        {STAT_ORDER.filter(shows).map((outcome) => (
           <Stat key={outcome} label={OUTCOME_LABELS[outcome].label} value={countOf(check, outcome)} colour={OUTCOME_LABELS[outcome].colour} />
         ))}
         <Stat label="Refused" value={refused} colour={refused > 0 ? 'red' : 'gray'} />
@@ -91,6 +95,7 @@ export function CheckStep({ check, moveOpenTasks, onMoveOpenTasks }: CheckStepPr
             { value: 'new', label: 'New' },
             { value: 'update', label: 'Update' },
             { value: 'renamed', label: 'Renamed' },
+            ...(shows('shared') ? [{ value: 'shared', label: 'Shared' }] : []),
             { value: 'refused', label: `Refused ${refused}` },
           ]}
         />

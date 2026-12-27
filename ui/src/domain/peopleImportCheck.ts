@@ -142,7 +142,7 @@ export function mappingIsComplete(mapping: FieldMapping): boolean {
 }
 
 /** What importing a row would do. */
-export const OUTCOMES = ['new', 'update', 'linked', 'renamed', 'unchanged', 'conflict', 'invalid'] as const;
+export const OUTCOMES = ['new', 'update', 'linked', 'renamed', 'shared', 'unchanged', 'conflict', 'invalid'] as const;
 export type Outcome = (typeof OUTCOMES)[number];
 
 export const OUTCOME_LABELS: Record<Outcome, { label: string; colour: string; hint: string }> = {
@@ -157,6 +157,11 @@ export const OUTCOME_LABELS: Record<Outcome, { label: string; colour: string; hi
     label: 'Renamed',
     colour: 'violet',
     hint: 'Found by external ID under a different username. Their username changes.',
+  },
+  shared: {
+    label: 'Shared',
+    colour: 'cyan',
+    hint: 'Somebody another organization shares with yours. Added to this project and its teams; their name and email stay as their organization has them.',
   },
   unchanged: { label: 'No change', colour: 'gray', hint: 'Already up to date.' },
   conflict: {

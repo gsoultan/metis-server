@@ -36,6 +36,10 @@ export interface ImportSummary {
   /** Open tasks carried from an old username to a new one. */
   tasks_moved?: number;
   groups: number;
+  /** People another project of the organization already had, now on this project's list too. */
+  linked?: number;
+  /** People another organization shares with this one, matched rather than added again. */
+  shared?: number;
   problems?: ImportProblem[];
   /** People a directory put in another unit. */
   moved?: number;
@@ -92,6 +96,8 @@ export function summarise(summary: ImportSummary): string {
   if (summary.created > 0) parts.push(`${summary.created} added`);
   if (summary.updated > 0) parts.push(`${summary.updated} updated`);
   if ((summary.renamed ?? 0) > 0) parts.push(`${summary.renamed} renamed`);
+  if ((summary.linked ?? 0) > 0) parts.push(`${summary.linked} from other projects`);
+  if ((summary.shared ?? 0) > 0) parts.push(`${summary.shared} shared from other organizations`);
   if ((summary.tasks_moved ?? 0) > 0) {
     parts.push(`${summary.tasks_moved} open ${summary.tasks_moved === 1 ? 'task' : 'tasks'} moved`);
   }
@@ -115,7 +121,8 @@ export function needsReview(summary: ImportSummary): boolean {
 /** The tone the result should be shown in. */
 export function outcomeTone(summary: ImportSummary): 'success' | 'partial' | 'none' {
   if (needsReview(summary)) return 'partial';
-  if (summary.created === 0 && summary.updated === 0 && (summary.renamed ?? 0) === 0) return 'none';
+  const wrote = summary.created + summary.updated + (summary.renamed ?? 0) + (summary.linked ?? 0) + (summary.shared ?? 0);
+  if (wrote === 0) return 'none';
   return 'success';
 }
 
