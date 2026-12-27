@@ -76,6 +76,25 @@ async function sendDirectory<T extends { err?: string }>(
   return body;
 }
 
+/**
+ * What a field save sends. Visibility only when it is being changed: left
+ * out, the field keeps its own, and only an administrator may change it.
+ */
+function personFieldBody(field: PersonField) {
+  return {
+    label: field.label,
+    kind: field.kind,
+    options: field.options ?? [],
+    position: field.position ?? 0,
+    ...(field.visibility ? { visibility: field.visibility } : {}),
+  };
+}
+
+function organizationFieldPath(organizationId: string, key?: string) {
+  const base = `/organizations/${encodeURIComponent(organizationId)}/person-fields`;
+  return key ? `${base}/${encodeURIComponent(key)}` : base;
+}
+
 interface RemoveParticipantResponse {
   err?: string;
 }
@@ -239,7 +258,10 @@ export const participantService = {
     return raiseIfRefused(response).outcome ?? {};
   },
 
-  /** The facts this project keeps about its people, in the order they are shown. */
+  /**
+   * The facts this project's organization keeps about its people, in the
+   * order they are shown. Every project of the organization shares them.
+   */
   async listPersonFields(projectId: string, signal?: AbortSignal): Promise<PersonField[]> {
     const response = await requestJSON<{ fields?: PersonField[]; err?: string }>(
       `/person-fields?project_id=${encodeURIComponent(projectId)}`,
@@ -255,15 +277,7 @@ export const participantService = {
       `/person-fields/${encodeURIComponent(field.key)}?project_id=${encodeURIComponent(projectId)}`,
       {
         method: "PUT",
-        // Visibility only when it is being changed: left out, the field keeps
-        // its own, and only an administrator may change it.
-        body: {
-          label: field.label,
-          kind: field.kind,
-          options: field.options ?? [],
-          position: field.position ?? 0,
-          ...(field.visibility ? { visibility: field.visibility } : {}),
-        },
+        body: personFieldBody(field),
         signal,
       },
     );
@@ -275,6 +289,39 @@ export const participantService = {
   async deletePersonField(projectId: string, key: string, signal?: AbortSignal) {
     const response = await requestJSON<{ err?: string }>(
       `/person-fields/${encodeURIComponent(key)}?project_id=${encodeURIComponent(projectId)}`,
+      { method: "DELETE", signal },
+    );
+    raiseIfRefused(response);
+  },
+
+  /** An organization's person fields, which all its projects share. */
+  async listOrganizationPersonFields(organizationId: string, signal?: AbortSignal): Promise<PersonField[]> {
+    const response = await requestJSON<{ fields?: PersonField[]; err?: string }>(
+      organizationFieldPath(organizationId),
+      { signal },
+    );
+    raiseIfRefused(response);
+    return response.fields ?? [];
+  },
+
+  /** Defines one of the organization's fields, or changes it. */
+  async saveOrganizationPersonField(
+    organizationId: string,
+    field: PersonField,
+    signal?: AbortSignal,
+  ): Promise<PersonField | undefined> {
+    const response = await requestJSON<{ field?: PersonField; err?: string }>(
+      organizationFieldPath(organizationId, field.key),
+      { method: "PUT", body: personFieldBody(field), signal },
+    );
+    raiseIfRefused(response);
+    return response.field;
+  },
+
+  /** Takes one of the organization's fields away, with every person's value for it. */
+  async deleteOrganizationPersonField(organizationId: string, key: string, signal?: AbortSignal) {
+    const response = await requestJSON<{ err?: string }>(
+      organizationFieldPath(organizationId, key),
       { method: "DELETE", signal },
     );
     raiseIfRefused(response);

@@ -39,6 +39,7 @@ import { Route as AuthenticatedUpgradesRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedUsersRouteImport } from './routes/_authenticated.users'
 import { Route as PIndexRouteImport } from './routes/p.index'
 import { Route as PTRouteImport } from './routes/p.t'
+import { Route as AuthenticatedOrganizationFieldsRouteImport } from './routes/_authenticated.organization.fields'
 import { Route as AuthenticatedOrganizationGroupsRouteImport } from './routes/_authenticated.organization.groups'
 import { Route as AuthenticatedOrganizationPeopleRouteImport } from './routes/_authenticated.organization.people'
 import { Route as AuthenticatedOrganizationSharingRouteImport } from './routes/_authenticated.organization.sharing'
@@ -238,6 +239,16 @@ const PTRoute = PTRouteImport.update({
   path: '/p/t',
   getParentRoute: () => rootRouteImport,
 } as any).lazy(() => import('./routes/p.t.lazy').then((d) => d.Route))
+const AuthenticatedOrganizationFieldsRoute =
+  AuthenticatedOrganizationFieldsRouteImport.update({
+    id: '/organization/fields',
+    path: '/organization/fields',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any).lazy(() =>
+    import('./routes/_authenticated.organization.fields.lazy').then(
+      (d) => d.Route,
+    ),
+  )
 const AuthenticatedOrganizationGroupsRoute =
   AuthenticatedOrganizationGroupsRouteImport.update({
     id: '/organization/groups',
@@ -337,6 +348,7 @@ export interface FileRoutesByFullPath {
   '/users': typeof AuthenticatedUsersRoute
   '/p/t': typeof PTRoute
   '/p/': typeof PIndexRoute
+  '/organization/fields': typeof AuthenticatedOrganizationFieldsRoute
   '/organization/groups': typeof AuthenticatedOrganizationGroupsRoute
   '/organization/people': typeof AuthenticatedOrganizationPeopleRoute
   '/organization/sharing': typeof AuthenticatedOrganizationSharingRoute
@@ -375,6 +387,7 @@ export interface FileRoutesByTo {
   '/p/t': typeof PTRoute
   '/': typeof AuthenticatedIndexRoute
   '/p': typeof PIndexRoute
+  '/organization/fields': typeof AuthenticatedOrganizationFieldsRoute
   '/organization/groups': typeof AuthenticatedOrganizationGroupsRoute
   '/organization/people': typeof AuthenticatedOrganizationPeopleRoute
   '/organization/sharing': typeof AuthenticatedOrganizationSharingRoute
@@ -415,6 +428,7 @@ export interface FileRoutesById {
   '/p/t': typeof PTRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
   '/p/': typeof PIndexRoute
+  '/_authenticated/organization/fields': typeof AuthenticatedOrganizationFieldsRoute
   '/_authenticated/organization/groups': typeof AuthenticatedOrganizationGroupsRoute
   '/_authenticated/organization/people': typeof AuthenticatedOrganizationPeopleRoute
   '/_authenticated/organization/sharing': typeof AuthenticatedOrganizationSharingRoute
@@ -455,6 +469,7 @@ export interface FileRouteTypes {
     | '/users'
     | '/p/t'
     | '/p/'
+    | '/organization/fields'
     | '/organization/groups'
     | '/organization/people'
     | '/organization/sharing'
@@ -493,6 +508,7 @@ export interface FileRouteTypes {
     | '/p/t'
     | '/'
     | '/p'
+    | '/organization/fields'
     | '/organization/groups'
     | '/organization/people'
     | '/organization/sharing'
@@ -532,6 +548,7 @@ export interface FileRouteTypes {
     | '/p/t'
     | '/_authenticated/'
     | '/p/'
+    | '/_authenticated/organization/fields'
     | '/_authenticated/organization/groups'
     | '/_authenticated/organization/people'
     | '/_authenticated/organization/sharing'
@@ -761,6 +778,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PTRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated/organization/fields': {
+      id: '/_authenticated/organization/fields'
+      path: '/organization/fields'
+      fullPath: '/organization/fields'
+      preLoaderRoute: typeof AuthenticatedOrganizationFieldsRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/organization/groups': {
       id: '/_authenticated/organization/groups'
       path: '/organization/groups'
@@ -839,6 +863,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedUpgradesRoute: typeof AuthenticatedUpgradesRoute
   AuthenticatedUsersRoute: typeof AuthenticatedUsersRoute
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
+  AuthenticatedOrganizationFieldsRoute: typeof AuthenticatedOrganizationFieldsRoute
   AuthenticatedOrganizationGroupsRoute: typeof AuthenticatedOrganizationGroupsRoute
   AuthenticatedOrganizationPeopleRoute: typeof AuthenticatedOrganizationPeopleRoute
   AuthenticatedOrganizationSharingRoute: typeof AuthenticatedOrganizationSharingRoute
@@ -874,6 +899,7 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedUpgradesRoute: AuthenticatedUpgradesRoute,
   AuthenticatedUsersRoute: AuthenticatedUsersRoute,
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
+  AuthenticatedOrganizationFieldsRoute: AuthenticatedOrganizationFieldsRoute,
   AuthenticatedOrganizationGroupsRoute: AuthenticatedOrganizationGroupsRoute,
   AuthenticatedOrganizationPeopleRoute: AuthenticatedOrganizationPeopleRoute,
   AuthenticatedOrganizationSharingRoute: AuthenticatedOrganizationSharingRoute,

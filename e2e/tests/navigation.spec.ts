@@ -12,6 +12,7 @@ const pages: Array<{ link: string; group?: string; path: RegExp; heading: string
   { link: 'People', path: /\/people/, heading: 'People' },
   { link: 'All people', path: /\/organization\/people/, heading: 'Organization people' },
   { link: 'Groups and chart', path: /\/organization\/groups/, heading: 'Groups' },
+  { link: 'Person fields', path: /\/organization\/fields/, heading: 'Person fields' },
   { link: 'Sharing', path: /\/organization\/sharing/, heading: 'Sharing' },
   { link: 'Processes', path: /\/models/, heading: 'Processes' },
   { link: 'Decisions', path: /tab=decisions/, heading: 'Decisions' },

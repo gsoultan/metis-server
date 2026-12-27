@@ -37,7 +37,12 @@ import {
 import { hasRole } from '../domain/access';
 import { PRIVILEGED_ROLE } from '../domain/roles';
 import { useViewerAccess } from '../hooks/useViewerAccess';
-import { useDeletePersonField, usePersonFields, useSavePersonField } from '../hooks/usePersonFields';
+import {
+  type PersonFieldsScope,
+  useDeletePersonField,
+  usePersonFields,
+  useSavePersonField,
+} from '../hooks/usePersonFields';
 import { errorMessage } from '../services/shared/errors';
 
 type Draft = {
@@ -80,17 +85,20 @@ function visibilityOf(draft: Draft, canSet: boolean): FieldVisibility | undefine
 }
 
 /**
- * The facts this project keeps about its people: a department, a grade, a unit.
+ * The facts the organization keeps about its people: a department, a grade, a
+ * unit. They are the organization's, so every project shares them; a
+ * project's People page and the organization's Person fields page show the
+ * same list.
  *
  * A step can be offered to the people whose facts match, so these are defined
  * once here rather than typed into each process. A field's key is what a
  * process refers to it by, so it cannot change once the field exists; its name
  * and, for a choice, its options can.
  */
-export function PersonFields() {
-  const { data: fields = [], isLoading, error } = usePersonFields();
-  const save = useSavePersonField();
-  const remove = useDeletePersonField();
+export function PersonFields({ scope = 'project' }: { scope?: PersonFieldsScope }) {
+  const { data: fields = [], isLoading, error } = usePersonFields(scope);
+  const save = useSavePersonField(scope);
+  const remove = useDeletePersonField(scope);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [removing, setRemoving] = useState<PersonField | null>(null);
   // Who may read a field's values is an administrator's choice: a designer
@@ -147,7 +155,8 @@ export function PersonFields() {
             <Stack gap={0}>
               <Text fw={700}>Person fields</Text>
               <Text size="xs" c="dimmed">
-                What this project knows about its people. A step can be offered to the people who match.
+                What this organization knows about its people, shared by every project. A step can be offered to
+                the people who match.
               </Text>
             </Stack>
           </Group>
@@ -346,7 +355,9 @@ export function PersonFields() {
         title={<Text fw={700}>Remove {removing?.label}</Text>}
       >
         <Stack gap="md">
-          <Text size="sm">Everybody's value for {removing?.label} is removed with it.</Text>
+          <Text size="sm">
+            Everybody's value for {removing?.label} is removed with it, in every project of the organization.
+          </Text>
           <Text size="sm" c="dimmed">
             A deployed process whose steps match people on this field will offer those steps to its fallback team, or
             to the operators, until it is changed.
