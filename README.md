@@ -54,6 +54,25 @@ person in both and add them to the project's People, so one person can act
 as every approver. An example already in the project is left as it is. The
 examples are in `ui/src/domain/examples/`.
 
+### People across an organization
+
+The **Organization** section of the menu holds the organization's people,
+one record per person that every project names from:
+
+- **All people** lists them with the groups each is in. A person's panel
+  sets their role in each group (member or head), their main group, and
+  shares them with another organization.
+- **Groups and chart** shows the divisions, departments and teams as a list
+  or an org chart, and makes, moves and deletes them. A step can offer its
+  task to any of them.
+- **Sharing** lists the people other organizations share with this one, to
+  accept, decline or end, and the people this one shares. Ending a share
+  first shows which groups and projects the person would leave.
+
+A person shared with another organization still signs in once. Their task
+inbox (`/p/`) then offers a **Project** choice with how many tasks wait in
+each project, across both organizations.
+
 ### More than one machine
 
 Point every machine at the same database and give each a role. Put the `web`
