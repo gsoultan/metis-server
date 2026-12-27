@@ -12,6 +12,7 @@ import {
   Cog,
   ClipboardList,
   LayoutGrid,
+  ListChecks,
   Network,
   Play,
   Share2,
@@ -80,6 +81,7 @@ export const sections: NavSection[] = [
     items: [
       { icon: Building, label: 'nav.organizationPeople', to: '/organization/people', hint: 'Everyone in this organization, shared by every project' },
       { icon: Network, label: 'nav.organizationGroups', to: '/organization/groups', hint: 'Divisions, departments and teams, as a list or a chart' },
+      { icon: ListChecks, label: 'nav.organizationFields', to: '/organization/fields', hint: 'Facts about people, such as department and grade, shared by every project' },
       { icon: Share2, label: 'nav.organizationSharing', to: '/organization/sharing', hint: 'People shared with other organizations' },
     ],
   },
