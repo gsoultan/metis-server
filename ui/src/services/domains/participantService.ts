@@ -66,6 +66,9 @@ async function sendDirectory<T extends { err?: string }>(
     form.append("mapping", JSON.stringify(source.mapping));
   }
   if (source.move_open_tasks === true) form.append("move_open_tasks", "true");
+  if (Array.isArray(source.confirmations) && source.confirmations.length > 0) {
+    form.append("confirmations", JSON.stringify(source.confirmations));
+  }
   const token = getAuthToken();
   const response = await fetch(`${API_BASE_URL}${path}`, { method: "POST", headers: getAuthHeaders(), body: form, signal });
   if (response.status === 401) reportSessionRefused(token);

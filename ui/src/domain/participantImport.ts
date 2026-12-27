@@ -40,6 +40,8 @@ export interface ImportSummary {
   linked?: number;
   /** People another organization shares with this one, matched rather than added again. */
   shared?: number;
+  /** Rows left out because they may be somebody shared and nobody said whether they are. */
+  confirm?: number;
   problems?: ImportProblem[];
   /** People a directory put in another unit. */
   moved?: number;
@@ -98,6 +100,7 @@ export function summarise(summary: ImportSummary): string {
   if ((summary.renamed ?? 0) > 0) parts.push(`${summary.renamed} renamed`);
   if ((summary.linked ?? 0) > 0) parts.push(`${summary.linked} from other projects`);
   if ((summary.shared ?? 0) > 0) parts.push(`${summary.shared} shared from other organizations`);
+  if ((summary.confirm ?? 0) > 0) parts.push(`${summary.confirm} waiting for you to confirm`);
   if ((summary.tasks_moved ?? 0) > 0) {
     parts.push(`${summary.tasks_moved} open ${summary.tasks_moved === 1 ? 'task' : 'tasks'} moved`);
   }

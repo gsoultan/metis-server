@@ -5,13 +5,17 @@ import { useState } from 'react';
 
 import type { ImportSummary } from '../../domain/participantImport';
 import {
+  confirmationsFor,
   guessMapping,
   mappingIsComplete,
+  rowsToConfirm,
   renamesHoldingTasks,
   usesMetisNames,
   writableCount,
+  type CheckedRow,
   type FieldMapping,
   type ImportCheck,
+  type SharedDecisions,
 } from '../../domain/peopleImportCheck';
 import {
   CSV_HEAD_BYTES,
@@ -29,6 +33,7 @@ import { usePersonFields } from '../../hooks/usePersonFields';
 import { errorMessage } from '../../services/shared/errors';
 import { RequestError } from '../../services/shared/rest';
 import { CheckStep } from './CheckStep';
+import { ConfirmSharedPanel } from './ConfirmSharedPanel';
 import { DoneStep } from './DoneStep';
 import { MatchStep } from './MatchStep';
 import { SourceStep } from './SourceStep';
@@ -63,6 +68,10 @@ export function PeopleImportWizard({ opened, onClose, allowDatabase, allowKeepIn
   const [uncheckable, setUncheckable] = useState(false);
   const [moveOpenTasks, setMoveOpenTasks] = useState(false);
   const [result, setResult] = useState<ImportSummary | null>(null);
+  // Answers to "is this one of the people shared with you?", sent with the
+  // check and the import, never with a saved directory.
+  const [decisions, setDecisions] = useState<SharedDecisions>({});
+  const [confirming, setConfirming] = useState<{ rows: CheckedRow[]; start: number } | null>(null);
   const [saved, setSaved] = useState(false);
 
   const checkImport = useCheckParticipantImport();
@@ -79,6 +88,8 @@ export function PeopleImportWizard({ opened, onClose, allowDatabase, allowKeepIn
     setCheck(null);
     setUncheckable(false);
     setMoveOpenTasks(false);
+    setDecisions({});
+    setConfirming(null);
     setResult(null);
     setSaved(false);
   };
@@ -94,6 +105,7 @@ export function PeopleImportWizard({ opened, onClose, allowDatabase, allowKeepIn
     setTested(null);
     setTestError(null);
     setCheck(null);
+    setDecisions({});
   };
 
   const test = async () => {
@@ -116,9 +128,9 @@ export function PeopleImportWizard({ opened, onClose, allowDatabase, allowKeepIn
     }
   };
 
-  const runCheck = async () => {
+  const runCheck = async (answers: SharedDecisions = decisions) => {
     try {
-      setCheck(await checkImport.mutateAsync(sourceRequest(draft, mapping, moveOpenTasks)));
+      setCheck(await checkImport.mutateAsync(sourceRequest(draft, mapping, moveOpenTasks, confirmationsFor(answers))));
       setUncheckable(false);
       setStep(STEP.check);
     } catch (error) {
@@ -134,7 +146,7 @@ export function PeopleImportWizard({ opened, onClose, allowDatabase, allowKeepIn
 
   const importNow = async () => {
     try {
-      setResult(await runImport.mutateAsync(sourceRequest(draft, mapping, moveOpenTasks)));
+      setResult(await runImport.mutateAsync(sourceRequest(draft, mapping, moveOpenTasks, confirmationsFor(decisions))));
       setStep(STEP.done);
     } catch {
       // The hook reports it; the checked rows stay on screen to try again.
@@ -154,6 +166,30 @@ export function PeopleImportWizard({ opened, onClose, allowDatabase, allowKeepIn
     } catch (error) {
       notifications.show({ color: 'red', title: 'The directory was not saved', message: errorMessage(error, 'Try again.') });
     }
+  };
+
+  const decidedByLine: Record<number, true> = {};
+  for (const decision of Object.values(decisions)) decidedByLine[decision.row.line] = true;
+
+  // The rows still to confirm and the ones answered, in source order, so the
+  // panel can go back to an answer and change it.
+  const openConfirm = (line?: number) => {
+    if (!check) return;
+    const byLine = new Map<number, CheckedRow>();
+    for (const decision of Object.values(decisions)) byLine.set(decision.row.line, decision.row);
+    for (const row of rowsToConfirm(check)) byLine.set(row.line, row);
+    const rows = [...byLine.values()].sort((a, b) => a.line - b.line);
+    const start = line === undefined ? Math.max(0, rows.findIndex((row) => !(row.line in decidedByLine))) : rows.findIndex((row) => row.line === line);
+    setConfirming({ rows, start: Math.max(0, start) });
+  };
+
+  // An answer changes what the import does, so the rows are checked again
+  // with it: what the table shows is what the server will do.
+  const closeConfirm = (answers: SharedDecisions) => {
+    setConfirming(null);
+    const changed = JSON.stringify(confirmationsFor(answers)) !== JSON.stringify(confirmationsFor(decisions));
+    setDecisions(answers);
+    if (changed) void runCheck(answers);
   };
 
   // Renames whose old username still has open tasks are refused unless the
@@ -190,7 +226,7 @@ export function PeopleImportWizard({ opened, onClose, allowDatabase, allowKeepIn
           />
         )}
         {step === STEP.match && tested && (
-          <MatchStep fields={tested.fields} sample={tested.sample} mapping={mapping} personFields={personFields} onChange={(next) => { setMapping(next); setCheck(null); }} />
+          <MatchStep fields={tested.fields} sample={tested.sample} mapping={mapping} personFields={personFields} onChange={(next) => { setMapping(next); setCheck(null); setDecisions({}); }} />
         )}
         {step === STEP.check && uncheckable && (
           <Alert color="blue" variant="light" radius="md" icon={<Info size={16} />} title="This Metis engine cannot check rows first">
@@ -202,7 +238,16 @@ export function PeopleImportWizard({ opened, onClose, allowDatabase, allowKeepIn
           </Alert>
         )}
         {step === STEP.check && check && (
-          <CheckStep check={check} moveOpenTasks={moveOpenTasks} onMoveOpenTasks={setMoveOpenTasks} />
+          <CheckStep
+            check={check}
+            moveOpenTasks={moveOpenTasks}
+            onMoveOpenTasks={setMoveOpenTasks}
+            decidedLines={new Set(Object.keys(decidedByLine).map(Number))}
+            onConfirm={openConfirm}
+          />
+        )}
+        {confirming && (
+          <ConfirmSharedPanel rows={confirming.rows} start={confirming.start} decisions={decisions} onClose={closeConfirm} />
         )}
         {step === STEP.done && result && (
           <DoneStep
@@ -229,7 +274,7 @@ export function PeopleImportWizard({ opened, onClose, allowDatabase, allowKeepIn
               </Button>
             )}
             {step === STEP.match && (
-              <Button rightSection={<ChevronRight size={16} />} disabled={!mappingIsComplete(mapping)} loading={checkImport.isPending} onClick={runCheck}>
+              <Button rightSection={<ChevronRight size={16} />} disabled={!mappingIsComplete(mapping)} loading={checkImport.isPending} onClick={() => void runCheck()}>
                 Check rows
               </Button>
             )}

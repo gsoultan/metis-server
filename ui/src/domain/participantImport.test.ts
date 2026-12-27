@@ -44,6 +44,10 @@ describe('summarise', () => {
     expect(outcomeTone(matched)).toBe('success');
   });
 
+  it('says how many rows wait for somebody to confirm them', () => {
+    expect(summarise(summary({ created: 1, confirm: 2 }))).toBe('1 added, 2 waiting for you to confirm');
+  });
+
   it('counts one team as a team', () => {
     expect(summarise(summary({ created: 1, groups: 1 }))).toBe('1 added, 1 team created');
   });
