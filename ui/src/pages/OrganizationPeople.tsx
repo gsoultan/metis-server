@@ -1,4 +1,4 @@
-import { ActionIcon, Avatar, Badge, Card, Group, Pagination, Select, Stack, Table, Text, TextInput, Tooltip } from '@mantine/core';
+import { ActionIcon, Avatar, Badge, Card, Group, Pagination, Select, Stack, Table, Text, TextInput, Tooltip, VisuallyHidden } from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
 import { Search, Share2, Users, UsersRound } from 'lucide-react';
 import { useMemo, useState } from 'react';
@@ -9,13 +9,16 @@ import { PersonGroupsDrawer } from '../components/organizationPeople/PersonGroup
 import { SharePersonDialog } from '../components/organizationPeople/SharePersonDialog';
 import { EmptyState, ErrorState, TableLoadingState } from '../components/state';
 import { hasRole } from '../domain/access';
-import { initials, isHead, personName, type OrganizationGroup } from '../domain/organizationPeople';
+import { initials, isHead, personName, type OrganizationGroup, type ProjectRef } from '../domain/organizationPeople';
 import { PRIVILEGED_ROLE } from '../domain/roles';
 import { useOrganizationGroups, useOrganizationPeople } from '../hooks/useOrganizationPeople';
 import { useViewerAccess } from '../hooks/useViewerAccess';
 import { useTranslation } from '../i18n/context';
 
-const COLUMNS = 4;
+const COLUMNS = 6;
+
+/** How many projects a row names before the rest fold into "+N". */
+const PROJECTS_SHOWN = 3;
 
 const PAGE_SIZES = ['25', '50', '100'];
 
@@ -101,12 +104,14 @@ export function OrganizationPeople() {
         )}
 
         {!isLoading && people.length > 0 && (
-          <Table.ScrollContainer minWidth={720}>
+          <Table.ScrollContainer minWidth={960}>
             <Table verticalSpacing="sm" highlightOnHover>
               <Table.Thead>
                 <Table.Tr>
                   <Table.Th>Person</Table.Th>
                   <Table.Th>Groups</Table.Th>
+                  <Table.Th>Reports to</Table.Th>
+                  <Table.Th>Works in projects</Table.Th>
                   <Table.Th>Standing</Table.Th>
                   <Table.Th ta="right">Actions</Table.Th>
                 </Table.Tr>
@@ -137,6 +142,14 @@ export function OrganizationPeople() {
                                 <GroupChip key={group.id} group={group} head={isHead(group, person.id)} />
                               ))}
                         </Group>
+                      </Table.Td>
+                      <Table.Td>
+                        {person.reports_to
+                          ? <Text size="sm">{personName(person.reports_to)}</Text>
+                          : <Text size="xs" c="dimmed">—</Text>}
+                      </Table.Td>
+                      <Table.Td>
+                        <PersonProjects projects={person.projects ?? []} shown={PROJECTS_SHOWN} />
                       </Table.Td>
                       <Table.Td>
                         <Group gap={4} wrap="nowrap">
@@ -219,5 +232,35 @@ export function OrganizationPeople() {
       <PersonGroupsDrawer person={groupsPerson} groups={groups} canChange={isDesigner} onClose={() => setGroupsOf(null)} />
       <SharePersonDialog person={sharedPerson} onClose={() => setSharing(null)} />
     </Stack>
+  );
+}
+
+/**
+ * The projects that can give a person work, as chips. Past `shown` the rest
+ * fold into one "+N more" chip whose tooltip names them, so a person every
+ * project reaches does not stretch their row. The tooltip opens on focus too,
+ * and the names are in the chip for a screen reader.
+ */
+function PersonProjects({ projects, shown }: { projects: ProjectRef[]; shown: number }) {
+  if (projects.length === 0) {
+    return <Text size="xs" c="dimmed">—</Text>;
+  }
+  const named = projects.slice(0, shown);
+  const rest = projects.slice(shown);
+  const restNames = rest.map((project) => project.name).join(', ');
+  return (
+    <Group gap={4}>
+      {named.map((project) => (
+        <Badge key={project.id} size="sm" radius="sm" variant="default" tt="none" fw={500}>{project.name}</Badge>
+      ))}
+      {rest.length > 0 && (
+        <Tooltip label={restNames} multiline maw={320} events={{ hover: true, focus: true, touch: true }}>
+          <Badge size="sm" radius="sm" variant="light" color="gray" tt="none" tabIndex={0}>
+            {`+${rest.length} more`}
+            <VisuallyHidden>{`: ${restNames}`}</VisuallyHidden>
+          </Badge>
+        </Tooltip>
+      )}
+    </Group>
   );
 }

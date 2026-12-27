@@ -64,6 +64,15 @@ export interface OrganizationPerson {
   main_group?: string;
   /** Set for somebody whose home is another organization that shares them. */
   shared_from?: OrganizationRef;
+  /** Who they report to in their main position; absent for nobody. */
+  reports_to?: PersonRef;
+  /** The projects whose people scope can give them work, by name. */
+  projects?: ProjectRef[];
+}
+
+export interface ProjectRef {
+  id: string;
+  name: string;
 }
 
 export interface PersonShare {
