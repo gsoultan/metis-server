@@ -31,6 +31,8 @@ export interface Unit {
   /** People in the unit itself, not in units inside it. */
   members: number;
   heads: PersonRef[];
+  /** Names the unit had before it was renamed. Steps that name one still reach it. */
+  former_names?: string[];
 }
 
 /** A person's position in one unit, as the unit's people list shows it. */

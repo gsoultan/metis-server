@@ -1,4 +1,4 @@
-import { ActionIcon, Autocomplete, Badge, Button, Drawer, Group, Modal, Select, Stack, Table, Text, Tooltip } from '@mantine/core';
+import { ActionIcon, Autocomplete, Badge, Button, Drawer, Group, Modal, Select, Stack, Table, Text, TextInput, Tooltip } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
@@ -19,7 +19,9 @@ import {
   useRemoveOrganizationGroupMember,
   useSetOrganizationGroupMember,
 } from '../../hooks/useOrganizationPeople';
+import { MAX_UNIT_NAME_LENGTH } from '../../domain/units';
 import { ErrorState, TableLoadingState } from '../state';
+import { FormerNames } from '../units/FormerNames';
 
 /** The top of the chart, as the "sits in" choice names it. */
 const TOP = '__top__';
@@ -78,6 +80,7 @@ function GroupDetail({
   const removeMember = useRemoveOrganizationGroupMember();
   const changeGroup = useChangeOrganizationGroup();
   const deleteGroup = useDeleteOrganizationGroup();
+  const [name, setName] = useState(group.name);
   const [kind, setKind] = useState(group.kind ?? '');
   const [parent, setParent] = useState<string>(group.parent_id ?? TOP);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -91,11 +94,13 @@ function GroupDetail({
       .map((g) => ({ value: g.id, label: [...groupPath(g, byId), g.name].join(' › ') }))
       .sort((a, b) => a.label.localeCompare(b.label)),
   ];
+  const nameChanged = name.trim() !== '' && name.trim() !== group.name;
   const kindChanged = kind.trim() !== (group.kind ?? '');
   const parentChanged = parent !== (group.parent_id ?? TOP);
 
   const saveChange = () => {
     const change: GroupChange = {};
+    if (nameChanged) change.name = name.trim();
     if (kindChanged) change.kind = kind.trim();
     if (parentChanged) {
       if (parent === TOP) change.to_top = true;
@@ -103,7 +108,14 @@ function GroupDetail({
     }
     changeGroup.mutate(
       { id: group.id, change },
-      { onSuccess: () => notifications.show({ title: 'Saved', message: `${group.name} was changed.`, color: 'teal' }) },
+      {
+        onSuccess: () =>
+          notifications.show({
+            title: 'Saved',
+            message: nameChanged ? `${group.name} is now ${name.trim()}.` : `${group.name} was changed.`,
+            color: 'teal',
+          }),
+      },
     );
   };
 
@@ -114,8 +126,18 @@ function GroupDetail({
         {group.project_id ? ' Made in one project; every project of the organization can name it.' : ''}
       </Text>
 
+      <FormerNames owner={{ kind: 'unit', id: group.id }} current={group.name} names={group.former_names ?? []} canChange={canChange} />
+
       {canChange && (
         <Stack gap="sm">
+          <TextInput
+            label="Name"
+            description="What steps offer work to. Steps that use the old name still reach it after a rename."
+            value={name}
+            onChange={(event) => setName(event.currentTarget.value)}
+            maxLength={MAX_UNIT_NAME_LENGTH}
+            required
+          />
           <Group grow align="flex-end">
             <Autocomplete label="Kind" placeholder="Division, Department, Team…" data={GROUP_KINDS} value={kind} onChange={setKind} />
             <Select
@@ -132,7 +154,7 @@ function GroupDetail({
             <Button variant="subtle" color="red" leftSection={<Trash2 size={16} />} onClick={() => setConfirmDelete(true)}>
               Delete group
             </Button>
-            <Button disabled={!kindChanged && !parentChanged} loading={changeGroup.isPending} onClick={saveChange}>
+            <Button disabled={!nameChanged && !kindChanged && !parentChanged} loading={changeGroup.isPending} onClick={saveChange}>
               Save
             </Button>
           </Group>
