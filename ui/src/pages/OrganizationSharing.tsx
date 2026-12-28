@@ -1,9 +1,10 @@
-import { Badge, Button, Card, Group, Modal, Stack, Table, Text } from '@mantine/core';
+import { Badge, Button, Card, Group, Modal, Stack, Table, Text, Tooltip } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { Share2 } from 'lucide-react';
 import { useState } from 'react';
 
 import { PageHeader } from '../components/PageHeader';
+import { UnitSharesCard } from '../components/organizationPeople/UnitSharesCard';
 import { EmptyState, ErrorState, TableLoadingState } from '../components/state';
 import { hasRole } from '../domain/access';
 import { personName, shareEndingMessage, type PersonShare, type ShareEnding } from '../domain/organizationPeople';
@@ -55,6 +56,7 @@ export function OrganizationSharing() {
             <Stack gap={0}>
               <Text size="sm" fw={600}>{name}</Text>
               <Text size="xs" c="dimmed" ff="monospace">{share.person.username}</Text>
+              {share.unit && <Text size="xs" c="dimmed">Through the unit {share.unit.name}</Text>}
             </Stack>
           </Table.Td>
           <Table.Td><Text size="sm">{other.name}</Text></Table.Td>
@@ -85,14 +87,20 @@ export function OrganizationSharing() {
                     Accept
                   </Button>
                 )}
-                <Button
-                  size="xs"
-                  variant="default"
-                  loading={end.isPending && end.variables?.shareId === share.id && end.variables.dryRun}
-                  onClick={() => askToEnd(share)}
-                >
-                  {waiting && side === 'incoming' ? 'Decline' : 'End'}
-                </Button>
+                {share.unit ? (
+                  <Tooltip label={`Shared through ${share.unit.name}: take them out of it, or end the unit's share below`} multiline w={240}>
+                    <Button size="xs" variant="default" disabled>End</Button>
+                  </Tooltip>
+                ) : (
+                  <Button
+                    size="xs"
+                    variant="default"
+                    loading={end.isPending && end.variables?.shareId === share.id && end.variables.dryRun}
+                    onClick={() => askToEnd(share)}
+                  >
+                    {waiting && side === 'incoming' ? 'Decline' : 'End'}
+                  </Button>
+                )}
               </Group>
             )}
           </Table.Td>
@@ -143,6 +151,8 @@ export function OrganizationSharing() {
         )}
         {!isLoading && outgoing.length > 0 && table(outgoing, 'outgoing')}
       </Card>
+
+      <UnitSharesCard isAdmin={isAdmin} />
 
       <Modal
         opened={ending !== null}

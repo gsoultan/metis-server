@@ -245,7 +245,7 @@ const id: Catalogue = {
   'page.organizationFields.title': 'Kolom orang',
   'page.organizationFields.subtitle': 'Data yang disimpan organisasi tentang orangnya, seperti departemen, golongan, dan lokasi. Semua proyek memakainya bersama, dan sebuah langkah bisa ditawarkan ke orang yang cocok.',
   'page.organizationSharing.title': 'Berbagi',
-  'page.organizationSharing.subtitle': 'Orang yang dibagikan antara organisasi ini dan organisasi lain. Pembagian menunggu sampai organisasi lain menerimanya, dan kedua pihak bisa mengakhirinya.',
+  'page.organizationSharing.subtitle': 'Orang dan seluruh unit yang dibagikan antara organisasi ini dan organisasi lain. Pembagian menunggu sampai organisasi lain menerimanya, dan kedua pihak bisa mengakhirinya.',
   'page.groups.title': 'Grup',
   'page.groups.subtitle': 'Kelola grup pengguna dan keanggotaannya.',
   'page.projects.title': 'Proyek',

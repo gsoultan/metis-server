@@ -287,7 +287,7 @@ const en: Catalogue = {
   'page.organizationFields.title': 'Person fields',
   'page.organizationFields.subtitle': 'Facts the organization keeps about its people, such as department, grade and location. Every project shares them, and a step can be offered to the people who match.',
   'page.organizationSharing.title': 'Sharing',
-  'page.organizationSharing.subtitle': 'People shared between this organization and others. A share waits until the other organization accepts it, and either side can end it.',
+  'page.organizationSharing.subtitle': 'People and whole units shared between this organization and others. A share waits until the other organization accepts it, and either side can end it.',
   'page.groups.title': 'Groups',
   'page.groups.subtitle': 'Manage user groups and memberships.',
   'page.projects.title': 'Projects',

@@ -22,6 +22,7 @@ import {
 import { MAX_UNIT_NAME_LENGTH } from '../../domain/units';
 import { ErrorState, TableLoadingState } from '../state';
 import { FormerNames } from '../units/FormerNames';
+import { UnitSharingSection } from './UnitSharingSection';
 
 /** The top of the chart, as the "sits in" choice names it. */
 const TOP = '__top__';
@@ -127,6 +128,8 @@ function GroupDetail({
       </Text>
 
       <FormerNames owner={{ kind: 'unit', id: group.id }} current={group.name} names={group.former_names ?? []} canChange={canChange} />
+
+      <UnitSharingSection unit={group} canChange={canChange} />
 
       {canChange && (
         <Stack gap="sm">

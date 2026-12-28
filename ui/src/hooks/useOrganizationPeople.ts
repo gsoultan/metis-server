@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import type { GroupChange, GroupRole, NewGroup } from '../domain/organizationPeople';
 import { organizationPeopleService, type OrganizationPeopleQuery } from '../services/domains/organizationPeopleService';
+import { unitShareService } from '../services/domains/unitShareService';
 import { errorMessage } from '../services/shared/errors';
 import { useAppStore } from '../store/useAppStore';
 
@@ -56,6 +57,16 @@ export const usePersonShares = () => {
   return useQuery({
     queryKey: [...organizationKey(organizationId), 'shares'],
     queryFn: ({ signal }) => organizationPeopleService.listPersonShares(organizationId!, signal),
+    enabled,
+  });
+};
+
+/** The units this organization shares, and the units others share with it. */
+export const useUnitShares = () => {
+  const { organizationId, enabled } = useOrganization();
+  return useQuery({
+    queryKey: [...organizationKey(organizationId), 'unit-shares'],
+    queryFn: ({ signal }) => unitShareService.listUnitShares(organizationId!, signal),
     enabled,
   });
 };
@@ -118,4 +129,19 @@ export const useEndPersonShare = () =>
     (organizationId, { shareId, dryRun }: { shareId: string; dryRun: boolean }) =>
       organizationPeopleService.endPersonShare(organizationId, shareId, dryRun),
     'The share could not be ended',
+  );
+
+export const useShareUnit = () =>
+  useOrganizationMutation(
+    (organizationId, { unitId, to }: { unitId: string; to: string }) => unitShareService.shareUnit(organizationId, unitId, to),
+    'The unit could not be shared',
+  );
+
+export const useAcceptUnitShare = () =>
+  useOrganizationMutation((organizationId, shareId: string) => unitShareService.acceptUnitShare(organizationId, shareId), 'The unit could not be accepted');
+
+export const useEndUnitShare = () =>
+  useOrganizationMutation(
+    (organizationId, { shareId, dryRun }: { shareId: string; dryRun: boolean }) => unitShareService.endUnitShare(organizationId, shareId, dryRun),
+    'The unit share could not be ended',
   );

@@ -94,6 +94,8 @@ export interface PersonShare {
   accepted_by?: string;
   /** Empty while the share waits for the other organization. */
   accepted_at?: string;
+  /** The unit they are shared through; such a share ends when they leave it. */
+  unit?: { id: string; name: string };
 }
 
 export interface PersonShares {
