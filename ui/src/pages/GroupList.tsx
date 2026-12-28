@@ -100,7 +100,7 @@ export function GroupList() {
         description={t('page.groups.subtitle')}
         actions={
           <Button variant="filled" color="indigo" leftSection={<Plus size={16} />} onClick={() => handleOpenModal()}>
-            New Group
+            New admin group
           </Button>
         }
       />
@@ -108,8 +108,8 @@ export function GroupList() {
       <Card shadow="sm" radius="lg" withBorder p={0}>
         <Box p="md">
           <TextInput
-            aria-label="Search groups"
-            placeholder="Search groups…"
+            aria-label="Search admin groups"
+            placeholder="Search admin groups…"
             leftSection={<Search size={16} />}
             style={{ maxWidth: 400 }}
             variant="filled"
@@ -121,13 +121,13 @@ export function GroupList() {
         {isLoading ? (
           <TableLoadingState rows={5} columns={COLUMNS} />
         ) : error ? (
-          <ErrorState error={error} action="load your groups" onRetry={() => refetch()} />
+          <ErrorState error={error} action="load the admin groups" onRetry={() => refetch()} />
         ) : (
         <Table.ScrollContainer minWidth={800}>
           <Table verticalSpacing="md" horizontalSpacing="xl" highlightOnHover>
             <Table.Thead>
               <Table.Tr>
-                <Table.Th>Group</Table.Th>
+                <Table.Th>Admin group</Table.Th>
                 <Table.Th>Description</Table.Th>
                 <Table.Th>Roles its members get</Table.Th>
                 <Table.Th ta="right">Actions</Table.Th>
@@ -138,9 +138,9 @@ export function GroupList() {
                 <Table.Tr>
                   <Table.Td colSpan={COLUMNS}>
                     {searchQuery ? (
-                      <Text ta="center" c="dimmed" py="xl">No group matches “{searchQuery}”.</Text>
+                      <Text ta="center" c="dimmed" py="xl">No admin group matches “{searchQuery}”.</Text>
                     ) : (
-                      <EmptyState icon={Users} title="No groups yet" description="Groups let you route work to a team rather than to one named person." />
+                      <EmptyState icon={Users} title="No admin groups yet" description="An admin group gives every admin user in it the same roles, such as designer or operator. To give work to a team, use a unit under People." />
                     )}
                   </Table.Td>
                 </Table.Tr>
@@ -173,12 +173,12 @@ export function GroupList() {
                             <UserPlus size={16} />
                           </ActionIcon>
                         </Tooltip>
-                        <Tooltip label="Edit group">
+                        <Tooltip label="Edit admin group">
                           <ActionIcon aria-label={`Edit ${g.name}`} variant="subtle" color="gray" onClick={() => handleOpenModal(g)}>
                             <Edit2 size={16} />
                           </ActionIcon>
                         </Tooltip>
-                        <Tooltip label="Delete group">
+                        <Tooltip label="Delete admin group">
                           <ActionIcon aria-label={`Delete ${g.name}`} variant="subtle" color="red" onClick={() => handleDelete(g)}>
                             <Trash2 size={16} />
                           </ActionIcon>
@@ -197,13 +197,13 @@ export function GroupList() {
       <Modal
         opened={isModalOpen}
         onClose={() => setIsModalOpen(false)}
-        title={<Text fw={700}>{editingGroup ? 'Edit Group' : 'New Group'}</Text>}
+        title={<Text fw={700}>{editingGroup ? 'Edit admin group' : 'New admin group'}</Text>}
         radius="lg"
       >
         <Stack gap="md">
           <TextInput
-            label="Group Name"
-            placeholder="Enter group name"
+            label="Name"
+            placeholder="Such as Designers"
             required
             value={name}
             onChange={(e) => setName(e.currentTarget.value)}

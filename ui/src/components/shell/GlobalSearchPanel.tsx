@@ -39,6 +39,8 @@ const PAGES: Array<{ label: string; to: string; search?: Record<string, string> 
   { label: 'nav.inbox', to: '/inbox' },
   { label: 'nav.allTasks', to: '/tasks' },
   { label: 'nav.people', to: '/people' },
+  { label: 'nav.units', to: '/people/units' },
+  { label: 'nav.workRoles', to: '/people/roles' },
   { label: 'nav.processes', to: '/models' },
   { label: 'nav.decisions', to: '/decisions' },
   { label: 'nav.catalogue', to: '/connectors', search: { section: 'catalogue' } },
@@ -50,7 +52,7 @@ const PAGES: Array<{ label: string; to: string; search?: Record<string, string> 
   { label: 'nav.releases', to: '/releases' },
   { label: 'nav.projects', to: '/projects' },
   { label: 'nav.organizations', to: '/organizations' },
-  { label: 'nav.groups', to: '/groups' },
+  { label: 'nav.adminGroups', to: '/groups' },
   { label: 'nav.settings', to: '/settings' },
 ];
 

@@ -1,6 +1,6 @@
-import { ActionIcon, Alert, Button, Card, Group, Modal, Stack, Table, Text, TextInput, ThemeIcon, Tooltip } from '@mantine/core';
+import { ActionIcon, Alert, Button, Card, Group, Modal, Stack, Table, Text, TextInput, Tooltip } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
-import { AlertTriangle, BadgeCheck, Pencil, Plus, Trash2 } from 'lucide-react';
+import { AlertTriangle, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 
 import { MAX_ROLE_NAME_LENGTH, type WorkRole } from '../../domain/units';
@@ -24,18 +24,7 @@ export function RolesPanel({ canChange }: { canChange: boolean }) {
   return (
     <Card withBorder radius="lg" p="lg">
       <Stack gap="md">
-        <Group justify="space-between" align="flex-start">
-          <Group gap="sm">
-            <ThemeIcon variant="light" color="indigo" size="lg" radius="md">
-              <BadgeCheck size={18} />
-            </ThemeIcon>
-            <Stack gap={0}>
-              <Text fw={700}>Roles</Text>
-              <Text size="xs" c="dimmed">
-                Work people can be given as, such as Approver or Buyer. A person holds any number. Roles grant no access.
-              </Text>
-            </Stack>
-          </Group>
+        <Group justify="flex-end" align="flex-start">
           {canChange && (
             <Button size="compact-sm" variant="light" leftSection={<Plus size={14} />} onClick={() => setEditing({ role: null })}>
               New role

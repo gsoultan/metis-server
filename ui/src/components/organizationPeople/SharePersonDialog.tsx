@@ -11,7 +11,7 @@ import { useAppStore } from '../../store/useAppStore';
  * Shares one of the organization's own people with another organization.
  *
  * Nothing changes there until that organization accepts. Only the person's
- * name, username and email cross; their groups and details stay here.
+ * name, username and email cross; their units and details stay here.
  */
 export function SharePersonDialog({ person, onClose }: { person: OrganizationPerson | null; onClose: () => void }) {
   return (
@@ -37,7 +37,7 @@ function ShareForm({ person, onClose }: { person: OrganizationPerson; onClose: (
         {`${name} stays one person with one sign-in. The other organization can give them work once it accepts, and they see those tasks beside their own.`}
       </Text>
       <Text size="sm" c="dimmed">
-        Only their name, username and email cross. Their groups, details and reporting line stay here, and either side can end the share.
+        Only their name, username and email cross. Their units, details and reporting line stay here, and either side can end the share.
       </Text>
       {options.length === 0 ? (
         <Text size="sm" c="dimmed">There is no other organization you can share with.</Text>

@@ -5,13 +5,14 @@
 import {
   Activity,
   Archive,
-  Building,
+  BadgeCheck,
   Building2,
   PackageCheck,
   Contact,
   Cog,
   ClipboardList,
   LayoutGrid,
+  FolderTree,
   ListChecks,
   Network,
   Play,
@@ -69,20 +70,25 @@ export const sections: NavSection[] = [
       { icon: LayoutGrid, label: 'nav.dashboard', to: '/', hint: 'Overview of this project' },
       { icon: ClipboardList, label: 'nav.inbox', to: '/inbox', hint: 'Tasks assigned to you' },
       { icon: Users, label: 'nav.allTasks', to: '/tasks', hint: 'Every task in this project' },
-      // The people processes assign work to, apart from the accounts that run
-      // the platform, which sit under Administration.
-      { icon: Contact, label: 'nav.people', to: '/people', hint: 'Who this project can assign work to' },
     ],
   },
   {
-    // One record per person for the whole organization, in its groups, which
-    // every project of the organization names from.
-    label: 'nav.sectionOrganization',
+    // The people processes give work to: one record per person for the whole
+    // organization, in its units. Each project picks its share of them on the
+    // People page. Apart from the accounts that run Metis, under Administration.
+    label: 'nav.sectionPeople',
     items: [
-      { icon: Building, label: 'nav.organizationPeople', to: '/organization/people', hint: 'Everyone in this organization, shared by every project' },
-      { icon: Network, label: 'nav.organizationGroups', to: '/organization/groups', hint: 'Divisions, departments and teams, as a list or a chart' },
-      { icon: ListChecks, label: 'nav.organizationFields', to: '/organization/fields', hint: 'Facts about people, such as department and grade, shared by every project' },
-      { icon: Share2, label: 'nav.organizationSharing', to: '/organization/sharing', hint: 'People shared with other organizations' },
+      {
+        icon: Contact,
+        label: 'nav.people',
+        to: '/people',
+        hint: 'Everyone who takes part in processes, and who this project gives work to',
+        activeOn: ({ pathname }) => pathname === '/people',
+      },
+      { icon: FolderTree, label: 'nav.units', to: '/people/units', hint: 'Divisions, departments and teams, as a list or a chart' },
+      { icon: BadgeCheck, label: 'nav.workRoles', to: '/people/roles', hint: 'What people can be given work as, such as Approver' },
+      { icon: ListChecks, label: 'nav.personFields', to: '/people/fields', hint: 'Facts about people, such as department and grade' },
+      { icon: Share2, label: 'nav.peopleSharing', to: '/people/sharing', hint: 'People shared with other organizations' },
     ],
   },
   {
@@ -135,13 +141,13 @@ export const sections: NavSection[] = [
     items: [
       {
         icon: ShieldCheck,
-        label: 'nav.access',
+        label: 'nav.adminAccess',
         to: '/projects',
         children: [
           { label: 'nav.projects', to: '/projects' },
           { label: 'nav.organizations', to: '/organizations', activeOn: ({ pathname }) => pathname.startsWith('/organizations') },
-          { label: 'nav.groups', to: '/groups' },
-          { label: 'nav.platformAccess', to: '/users', hint: 'Accounts that run Metis, by role' },
+          { label: 'nav.adminGroups', to: '/groups', hint: 'Groups of admin users, and the roles they give' },
+          { label: 'nav.platformAccess', to: '/users', hint: 'Accounts that sign in to run Metis, by role' },
           { label: 'nav.audit', to: '/audit', hint: 'Who did what across this organization', adminOnly: true },
         ],
       },

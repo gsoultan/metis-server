@@ -56,18 +56,30 @@ examples are in `ui/src/domain/examples/`.
 
 ### People across an organization
 
-The **Organization** section of the menu holds the organization's people,
-one record per person that every project names from:
+The **People** section of the menu holds the people processes give work to:
+one record per person for the whole organization, which every project names
+from. The admin users who run Metis are apart from them, under
+**Administration › Admin access**, with their own admin groups.
 
-- **All people** lists them with the groups each is in. A person's panel
-  sets their role in each group (member or head), their main group, and
-  shares them with another organization.
-- **Groups and chart** shows the divisions, departments and teams as a list
+- **People** lists them. Its banner says who the project in use gives work
+  to (everyone, the people in chosen units, or people picked by name), and
+  **Change** shows who a new choice would leave out before it is saved. The
+  page lists the project's share, or **Everyone in the organization** with
+  the units each person is in. A person's panel sets their part in each unit
+  (member or head) and their main unit, and shares them with another
+  organization.
+- **Units and chart** shows the divisions, departments and teams as a list
   or an org chart, and makes, moves and deletes them. A step can offer its
-  task to any of them.
+  task to any of them. Units an import names appear here.
+- **Roles** and **Fields** hold the work roles and the person fields every
+  project shares.
 - **Sharing** lists the people other organizations share with this one, to
   accept, decline or end, and the people this one shares. Ending a share
-  first shows which groups and projects the person would leave.
+  first shows which units and projects the person would leave.
+
+The pages that were under **Organization** (`/organization/people`,
+`/organization/groups`, `/organization/fields`, `/organization/sharing`)
+open their new place.
 
 A person shared with another organization still signs in once. Their task
 inbox (`/p/`) then offers a **Project** choice with how many tasks wait in
