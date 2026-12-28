@@ -49,6 +49,10 @@ function moved(type: string, data: Record<string, unknown> | undefined, task: st
     case 'task_assigned':
       if (!target) return null;
       return t(previous ? 'timeline.reassigned' : 'timeline.assigned', values);
+    // Offered to several people and units at once; target names them all.
+    case 'task_forwarded':
+      if (!target) return null;
+      return t('timeline.forwarded', values);
     case 'task_delegated':
       if (!target) return null;
       return t(forSomebody ? 'timeline.delegatedFor' : 'timeline.delegated', values);

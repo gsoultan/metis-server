@@ -136,6 +136,8 @@ export interface PersonAPIKey {
   created_at: string;
   last_used_at?: string;
   revoked_at?: string;
+  /** When it stops working; none from an engine where keys do not end. */
+  expires_at?: string;
 }
 
 /** The person's keys: made and revoked with their sign-in, never with a key. */

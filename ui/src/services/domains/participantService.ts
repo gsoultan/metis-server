@@ -534,10 +534,14 @@ export interface DirectoryGapImport {
 export interface HeldWork {
   /**
    * keep: leave them (listed as stuck); release: back on offer; hand_over: to
-   * one account; offer_again: to whoever each step's rules find now.
+   * one account; offer_again: to whoever each step's rules find now;
+   * forward: offered to the people and units named.
    */
-  do: "keep" | "release" | "hand_over" | "offer_again";
+  do: "keep" | "release" | "hand_over" | "offer_again" | "forward";
   to?: string;
+  /** Who the tasks are offered to, for forward: usernames, and unit names. */
+  people?: string[];
+  units?: string[];
   reason?: string;
 }
 
@@ -547,6 +551,8 @@ export interface HeldTask {
   name: string;
   instance_id?: string;
   since?: string;
+  /** Nobody holds it, and it is offered to this person alone: nobody else could take it. */
+  offered_only?: boolean;
 }
 
 /** What changing whether somebody is active did. */

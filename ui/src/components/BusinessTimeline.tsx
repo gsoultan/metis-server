@@ -153,6 +153,14 @@ export function TimelineEntries({ entries: trail, total: trailLength }: Timeline
                     {t('handover.reason')}: {told.reason}
                   </Text>
                 )}
+                {/* Who acted is in the sentence; what they acted through (an
+                    inbox app, or their own key) is said here when the sentence
+                    was told from the catalogue rather than the server's. */}
+                {told && typeof entry.data?.via === 'string' && entry.data.via !== '' && (
+                  <Text size="xs" c="dimmed">
+                    {t('timeline.via', { via: entry.data.via })}
+                  </Text>
+                )}
                 {entry.node?.name && (
                   <Text size="xs" c="dimmed">
                     Step: {entry.node.name}

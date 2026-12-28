@@ -1,11 +1,12 @@
-import { Alert, Button, Group, List, Modal, Radio, Select, Stack, Text } from '@mantine/core';
+import { Alert, Button, Group, List, Modal, MultiSelect, Radio, Select, Stack, Text } from '@mantine/core';
 import { AlertTriangle } from 'lucide-react';
 import dayjs from 'dayjs';
 import { useMemo, useState } from 'react';
 
-import { activationReady, heldWorkToSend, type HeldWorkChoice } from '../domain/participantActivation';
+import { activationReady, heldWorkToSend, MAX_FORWARD_TARGETS, type HeldWorkChoice } from '../domain/participantActivation';
 import type { Participant } from '../domain/participantImport';
 import { useUsers } from '../hooks/useIdentityDirectory';
+import { useOrganizationGroups } from '../hooks/useOrganizationPeople';
 import { useHeldTasks, useSetParticipantActive } from '../hooks/useParticipants';
 import { useAppStore } from '../store/useAppStore';
 import { ReasonField } from './inbox/ReasonField';
@@ -26,6 +27,11 @@ export function ParticipantActivation({ person, onClose }: { person: Participant
   const organizationId = useAppStore((state) => state.currentOrganizationId);
   const { data: usersData } = useUsers(organizationId);
   const setActive = useSetParticipantActive();
+  const { data: groupsData } = useOrganizationGroups();
+  const unitNames = useMemo(
+    () => [...new Set((groupsData ?? []).map((group) => group.name))].sort((a, b) => a.localeCompare(b)),
+    [groupsData],
+  );
   const [choice, setChoice] = useState<HeldWorkChoice>(FRESH);
   const users = useMemo(
     () => (usersData?.users ?? []).map((u) => ({ value: u.username, label: u.full_name || u.username })),
@@ -71,6 +77,7 @@ export function ParticipantActivation({ person, onClose }: { person: Participant
                   {held.slice(0, 5).map((task) => (
                     <List.Item key={task.task_id}>
                       {task.name}
+                      {task.offered_only && <Text span size="xs" c="dimmed"> · offered only to them</Text>}
                       {task.since && <Text span size="xs" c="dimmed"> · {dayjs(task.since).fromNow()}</Text>}
                     </List.Item>
                   ))}
@@ -84,6 +91,11 @@ export function ParticipantActivation({ person, onClose }: { person: Participant
               >
                 <Stack gap="xs" mt="xs">
                   <Radio value="hand_over" label="Hand them to someone" description="They land in that person's inbox." />
+                  <Radio
+                    value="forward"
+                    label="Offer them to several people"
+                    description="Anybody you name, or anybody in a unit you name, can claim each one."
+                  />
                   <Radio
                     value="offer_again"
                     label="Offer them again"
@@ -110,6 +122,28 @@ export function ParticipantActivation({ person, onClose }: { person: Participant
                   onChange={(to) => setChoice((c) => ({ ...c, to }))}
                   searchable
                 />
+              )}
+              {choice.do === 'forward' && (
+                <>
+                  <MultiSelect
+                    label="People"
+                    placeholder="Pick people"
+                    data={users.filter((u) => u.value !== person.username)}
+                    value={choice.people ?? []}
+                    onChange={(people) => setChoice((c) => ({ ...c, people }))}
+                    searchable
+                    maxValues={MAX_FORWARD_TARGETS}
+                  />
+                  <MultiSelect
+                    label="Units"
+                    placeholder="Pick units"
+                    data={unitNames}
+                    value={choice.units ?? []}
+                    onChange={(units) => setChoice((c) => ({ ...c, units }))}
+                    searchable
+                    maxValues={MAX_FORWARD_TARGETS}
+                  />
+                </>
               )}
               {choice.do !== 'keep' && (
                 <ReasonField value={choice.reason} onChange={(reason) => setChoice((c) => ({ ...c, reason }))} />

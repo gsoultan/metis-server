@@ -5,7 +5,17 @@ import type { HeldWork } from '../services/domains/participantService';
 export interface HeldWorkChoice {
   do: HeldWork['do'];
   to: string | null;
+  /** Who the tasks are offered to, for forward. */
+  people?: string[];
+  units?: string[];
   reason: string;
+}
+
+/** The most people and units a forward may name, as the engine allows. */
+export const MAX_FORWARD_TARGETS = 50;
+
+function forwardTargets(choice: HeldWorkChoice): number {
+  return (choice.people?.length ?? 0) + (choice.units?.length ?? 0);
 }
 
 /**
@@ -17,6 +27,10 @@ export function activationReady(choice: HeldWorkChoice, held: number): boolean {
   if (held === 0 || choice.do === 'keep') return true;
   const reason = choice.reason.trim();
   if (reason === '' || [...reason].length > REASON_LIMIT) return false;
+  if (choice.do === 'forward') {
+    const targets = forwardTargets(choice);
+    return targets > 0 && targets <= MAX_FORWARD_TARGETS;
+  }
   return choice.do !== 'hand_over' || !!choice.to;
 }
 
@@ -25,5 +39,9 @@ export function heldWorkToSend(choice: HeldWorkChoice, held: number): HeldWork |
   if (held === 0 || choice.do === 'keep') return undefined;
   const work: HeldWork = { do: choice.do, reason: choice.reason.trim() };
   if (choice.do === 'hand_over' && choice.to) work.to = choice.to;
+  if (choice.do === 'forward') {
+    if (choice.people?.length) work.people = choice.people;
+    if (choice.units?.length) work.units = choice.units;
+  }
   return work;
 }
