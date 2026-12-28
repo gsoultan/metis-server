@@ -18,6 +18,10 @@ interface CheckStepProps {
   check: ImportCheck;
   moveOpenTasks: boolean;
   onMoveOpenTasks: (move: boolean) => void;
+  /** Answers already given, by row: their rows offer a Change button. */
+  decidedLines: ReadonlySet<number>;
+  /** Opens "is this the same person?" at a row's line, or the first row to confirm. */
+  onConfirm: (line?: number) => void;
 }
 
 type Filter = Outcome | 'all' | 'refused';
@@ -25,7 +29,10 @@ type Filter = Outcome | 'all' | 'refused';
 /** Rows drawn at once. The counts above the table always cover every row. */
 const SHOWN = 200;
 
-const STAT_ORDER: Outcome[] = ['new', 'update', 'linked', 'renamed', 'unchanged'];
+const STAT_ORDER: Outcome[] = ['new', 'update', 'linked', 'renamed', 'shared', 'confirm', 'unchanged'];
+
+/** Outcomes most sources never have, shown only when a row does. */
+const SHOWN_WHEN_PRESENT: ReadonlySet<Outcome> = new Set(['shared', 'confirm']);
 
 /**
  * Step three: what importing would do, row by row, before anything is written.
@@ -33,7 +40,7 @@ const STAT_ORDER: Outcome[] = ['new', 'update', 'linked', 'renamed', 'unchanged'
  * Refused rows are counted apart and can be downloaded, because they go back to
  * whoever owns the source; the rest of the import does not wait for them.
  */
-export function CheckStep({ check, moveOpenTasks, onMoveOpenTasks }: CheckStepProps) {
+export function CheckStep({ check, moveOpenTasks, onMoveOpenTasks, decidedLines, onConfirm }: CheckStepProps) {
   const [filter, setFilter] = useState<Filter>('all');
   const [search, setSearch] = useState('');
   const [shownSearch, setShownSearch] = useState('');
@@ -41,6 +48,8 @@ export function CheckStep({ check, moveOpenTasks, onMoveOpenTasks }: CheckStepPr
   const refused = refusedCount(check);
   const openTasks = openTasksOnRenames(check);
   const rows = visibleRows(check.rows, filter, shownSearch);
+  const shows = (outcome: Outcome) => !SHOWN_WHEN_PRESENT.has(outcome) || countOf(check, outcome) > 0;
+  const toConfirm = countOf(check, 'confirm');
 
   const download = () => {
     const blob = new Blob([refusedRowsCsv(check.rows)], { type: 'text/csv;charset=utf-8' });
@@ -54,11 +63,32 @@ export function CheckStep({ check, moveOpenTasks, onMoveOpenTasks }: CheckStepPr
   return (
     <Stack gap="md">
       <div className={classes.stats}>
-        {STAT_ORDER.map((outcome) => (
+        {STAT_ORDER.filter(shows).map((outcome) => (
           <Stat key={outcome} label={OUTCOME_LABELS[outcome].label} value={countOf(check, outcome)} colour={OUTCOME_LABELS[outcome].colour} />
         ))}
         <Stat label="Refused" value={refused} colour={refused > 0 ? 'red' : 'gray'} />
       </div>
+
+      {toConfirm > 0 && (
+        <Alert
+          color="orange"
+          variant="light"
+          radius="md"
+          icon={<AlertTriangle size={16} />}
+          title={`${toConfirm} ${toConfirm === 1 ? 'row may be somebody' : 'rows may be people'} another organization shares with you`}
+        >
+          <Stack gap="xs" align="flex-start">
+            <Text size="sm">
+              Each organization can have its own email for somebody, so Metis never links people by an email or a username alone.
+              Confirm each one once; Metis then keeps your ID and email for them and finds them by those on every later import.
+              Until then these rows are left out.
+            </Text>
+            <Button size="xs" variant="outline" color="orange" onClick={() => onConfirm()}>
+              Review {toConfirm} {toConfirm === 1 ? 'row' : 'rows'}
+            </Button>
+          </Stack>
+        </Alert>
+      )}
 
       {countOf(check, 'renamed') > 0 && (
         <Alert color="violet" variant="light" radius="md" icon={<AlertTriangle size={16} />} title="Some people were renamed in your application">
@@ -91,6 +121,8 @@ export function CheckStep({ check, moveOpenTasks, onMoveOpenTasks }: CheckStepPr
             { value: 'new', label: 'New' },
             { value: 'update', label: 'Update' },
             { value: 'renamed', label: 'Renamed' },
+            ...(shows('shared') ? [{ value: 'shared', label: 'Shared' }] : []),
+            ...(shows('confirm') ? [{ value: 'confirm', label: `Confirm ${toConfirm}` }] : []),
             { value: 'refused', label: `Refused ${refused}` },
           ]}
         />
@@ -122,6 +154,7 @@ export function CheckStep({ check, moveOpenTasks, onMoveOpenTasks }: CheckStepPr
               <Table.Th>Username</Table.Th>
               <Table.Th>External ID</Table.Th>
               <Table.Th>What happens</Table.Th>
+              <Table.Th w={90} />
             </Table.Tr>
           </Table.Thead>
           <Table.Tbody>
@@ -138,11 +171,19 @@ export function CheckStep({ check, moveOpenTasks, onMoveOpenTasks }: CheckStepPr
                 <Table.Td c={row.outcome === 'invalid' || row.outcome === 'conflict' ? 'red' : 'dimmed'}>
                   {row.detail || (row.display_name ? `${row.display_name}${row.email ? `, ${row.email}` : ''}` : '')}
                 </Table.Td>
+                <Table.Td>
+                  {row.outcome === 'confirm' && row.candidate && (
+                    <Button size="compact-xs" variant="outline" color="orange" onClick={() => onConfirm(row.line)}>Confirm</Button>
+                  )}
+                  {row.outcome !== 'confirm' && decidedLines.has(row.line) && (
+                    <Button size="compact-xs" variant="default" onClick={() => onConfirm(row.line)}>Change</Button>
+                  )}
+                </Table.Td>
               </Table.Tr>
             ))}
             {rows.length === 0 && (
               <Table.Tr>
-                <Table.Td colSpan={5}>
+                <Table.Td colSpan={6}>
                   <Text size="sm" c="dimmed" ta="center" py="md">No rows match.</Text>
                 </Table.Td>
               </Table.Tr>

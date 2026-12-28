@@ -74,14 +74,26 @@ function where(draft: SourceDraft): Record<string, unknown> {
   }
 }
 
-/** The body of a check or an import. */
-export function sourceRequest(draft: SourceDraft, mapping: FieldMapping, moveOpenTasks: boolean): Record<string, unknown> {
+/**
+ * The body of a check or an import.
+ *
+ * `confirmations` answer whether rows are the shared people a check offered.
+ * Only an import or a check sends them: a saved directory never does, because
+ * a sync has nobody to ask and never links anybody on a hint.
+ */
+export function sourceRequest(
+  draft: SourceDraft,
+  mapping: FieldMapping,
+  moveOpenTasks: boolean,
+  confirmations: readonly { username: string; person_id: string; same: boolean }[] = [],
+): Record<string, unknown> {
   const mapped = mappingForRequest(mapping);
   return {
     kind: draft.kind,
     ...where(draft),
     ...(Object.keys(mapped).length > 0 ? { mapping: mapped } : {}),
     ...(moveOpenTasks ? { move_open_tasks: true } : {}),
+    ...(confirmations.length > 0 ? { confirmations } : {}),
   };
 }
 

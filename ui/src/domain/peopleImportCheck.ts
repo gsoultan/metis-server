@@ -142,7 +142,7 @@ export function mappingIsComplete(mapping: FieldMapping): boolean {
 }
 
 /** What importing a row would do. */
-export const OUTCOMES = ['new', 'update', 'linked', 'renamed', 'unchanged', 'conflict', 'invalid'] as const;
+export const OUTCOMES = ['new', 'update', 'linked', 'renamed', 'shared', 'confirm', 'unchanged', 'conflict', 'invalid'] as const;
 export type Outcome = (typeof OUTCOMES)[number];
 
 export const OUTCOME_LABELS: Record<Outcome, { label: string; colour: string; hint: string }> = {
@@ -157,6 +157,16 @@ export const OUTCOME_LABELS: Record<Outcome, { label: string; colour: string; hi
     label: 'Renamed',
     colour: 'violet',
     hint: 'Found by external ID under a different username. Their username changes.',
+  },
+  shared: {
+    label: 'Shared',
+    colour: 'cyan',
+    hint: 'Somebody another organization shares with yours, found by your ID or email for them, or because you confirmed it. Added to this project and its teams; their name stays as their organization has it.',
+  },
+  confirm: {
+    label: 'Confirm',
+    colour: 'orange',
+    hint: 'May be somebody another organization shares with yours: the same username or email. Left out until you say whether it is them.',
   },
   unchanged: { label: 'No change', colour: 'gray', hint: 'Already up to date.' },
   conflict: {
@@ -184,6 +194,52 @@ export interface CheckedRow {
   detail?: string;
   /** For a rename: the open tasks that name the old username. */
   open_tasks?: number;
+  /** For a row to confirm: the shared person it may be. */
+  candidate?: SharedCandidate;
+}
+
+/** Somebody another organization shares with yours, whom a row may be. */
+export interface SharedCandidate {
+  id: string;
+  username: string;
+  display_name?: string;
+  /** Their address at their home organization. */
+  email?: string;
+  from: { id: string; name: string };
+  /** What the row has in common with them: username, email, or both. */
+  hint: string;
+  /** The row cannot be somebody else: tasks name people by username. */
+  same_username?: boolean;
+}
+
+/**
+ * An answer to "is this one of the people shared with you?" for one row.
+ *
+ * Kept by the row's username as the source gives it, which is how the server
+ * finds the row again when the same source is read for the import.
+ */
+export interface SharedDecision {
+  /** The row as the check showed it, to show again when the answer changes. */
+  row: CheckedRow;
+  candidate: SharedCandidate;
+  same: boolean;
+}
+
+export type SharedDecisions = Record<string, SharedDecision>;
+
+/** The key a row's answer is kept under. */
+export function decisionKey(username: string | undefined): string {
+  return (username ?? '').trim().toLowerCase();
+}
+
+/** The answers as the API takes them. */
+export function confirmationsFor(decisions: SharedDecisions): { username: string; person_id: string; same: boolean }[] {
+  return Object.values(decisions).map((d) => ({ username: d.row.username ?? '', person_id: d.candidate.id, same: d.same }));
+}
+
+/** The rows still waiting for an answer, in source order. */
+export function rowsToConfirm(check: ImportCheck): CheckedRow[] {
+  return check.rows.filter((row) => row.outcome === 'confirm' && row.candidate);
 }
 
 /** What the server found in a source, without writing anything. */
@@ -203,9 +259,12 @@ export function countOf(check: ImportCheck, outcome: Outcome): number {
   return check.counts[outcome] ?? 0;
 }
 
-/** How many rows would be written: everything not refused and not already up to date. */
+/**
+ * How many rows would be written: everything not refused, not already up to
+ * date and not waiting for somebody to confirm it.
+ */
 export function writableCount(check: ImportCheck): number {
-  return OUTCOMES.filter((outcome) => !isRefused(outcome) && outcome !== 'unchanged').reduce(
+  return OUTCOMES.filter((outcome) => !isRefused(outcome) && outcome !== 'unchanged' && outcome !== 'confirm').reduce(
     (total, outcome) => total + countOf(check, outcome),
     0,
   );
