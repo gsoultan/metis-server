@@ -43,6 +43,12 @@ describe('an import source', () => {
     });
   });
 
+  test('sends the answers about shared people with a check or an import, and only when there are some', () => {
+    const answers = [{ username: 'budi.s', person_id: 'p-1', same: true }];
+    expect(sourceRequest(api, {}, false, answers).confirmations).toEqual(answers);
+    expect('confirmations' in sourceRequest(api, {}, false, [])).toBe(false);
+  });
+
   test('saves a directory with the same source and mapping, and no kind or file', () => {
     expect(directoryConfig(api, { username: 'username' }, false)).toEqual({
       url: 'https://hr.example.com/api/staff',

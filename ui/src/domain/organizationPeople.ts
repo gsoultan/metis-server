@@ -68,8 +68,19 @@ export interface OrganizationPerson {
   main_group?: string;
   /** Set for somebody whose home is another organization that shares them. */
   shared_from?: OrganizationRef;
+  /** Who they report to in their main position; absent for nobody. */
+  reports_to?: PersonRef;
+  /** The projects whose people scope can give them work, by name. */
+  projects?: ProjectRef[];
+  /** Their values for the organization's person fields that the caller may read, by key. */
+  fields?: Record<string, string>;
   /** Usernames they had before an import or a sync renamed them. Steps that name one still reach them. */
   former_names?: string[];
+}
+
+export interface ProjectRef {
+  id: string;
+  name: string;
 }
 
 export interface PersonShare {

@@ -1,7 +1,10 @@
 import { describe, expect, test } from 'bun:test';
 
 import {
+  confirmationsFor,
+  decisionKey,
   guessMapping,
+  rowsToConfirm,
   mappingForRequest,
   mappingIsComplete,
   openTasksOnRenames,
@@ -69,6 +72,14 @@ describe('a checked import', () => {
     expect(renamesHoldingTasks(check)).toBe(1);
   });
 
+  test('counts a row shared from another organization as written', () => {
+    expect(writableCount({ ...check, counts: { ...check.counts, shared: 2 } })).toBe(4);
+  });
+
+  test('leaves out a row waiting to be confirmed', () => {
+    expect(writableCount({ ...check, counts: { ...check.counts, confirm: 3 } })).toBe(2);
+  });
+
   test('filters by outcome, by refused, and by search across the identifiers', () => {
     expect(visibleRows(rows, 'refused', '').map((row) => row.line)).toEqual([4, 5]);
     expect(visibleRows(rows, 'all', '1002').map((row) => row.line)).toEqual([3]);
@@ -94,5 +105,21 @@ describe('teams split by commas', () => {
     expect(teamsLookCommaSeparated('finance')).toBe(false);
     expect(teamsLookCommaSeparated('finance,')).toBe(false);
     expect(teamsLookCommaSeparated(undefined)).toBe(false);
+  });
+});
+
+describe('confirming people shared with the organization', () => {
+  const candidate = { id: 'p-1', username: 'budi.s', display_name: 'Budi Santoso', from: { id: 'o-1', name: 'Acme' }, hint: 'username', same_username: true };
+  const toConfirm: CheckedRow = { line: 4, outcome: 'confirm', username: 'Budi.S', external_id: 'GX-0204', candidate };
+
+  test('lists only the rows that offer somebody to confirm', () => {
+    const listed = rowsToConfirm({ read: 3, counts: { confirm: 2 }, fields: [], rows: [rows[0], toConfirm, { line: 7, outcome: 'confirm', username: 'eko' }] });
+    expect(listed.map((row) => row.line)).toEqual([4]);
+  });
+
+  test('sends each answer as the source names the row, with the person it was offered', () => {
+    const decisions = { [decisionKey(' Budi.S ')]: { row: toConfirm, candidate, same: true } };
+    expect(Object.keys(decisions)).toEqual(['budi.s']);
+    expect(confirmationsFor(decisions)).toEqual([{ username: 'Budi.S', person_id: 'p-1', same: true }]);
   });
 });

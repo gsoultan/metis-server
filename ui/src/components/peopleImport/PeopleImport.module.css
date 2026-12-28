@@ -103,3 +103,10 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Two columns of label and value, in the confirm panel. */
+.facts {
+  display: grid;
+  grid-template-columns: 130px 1fr;
+  row-gap: 6px;
+}

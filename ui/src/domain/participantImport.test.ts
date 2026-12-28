@@ -36,6 +36,18 @@ describe('summarise', () => {
     expect(summarise(summary())).toBe('nothing changed');
   });
 
+  it('names people matched from other projects and other organizations', () => {
+    // Neither is added or changed, and both are what a re-import after
+    // sharing is mostly made of, so an import of them is not "nothing".
+    const matched = summary({ linked: 2, shared: 3 });
+    expect(summarise(matched)).toBe('2 from other projects, 3 shared from other organizations');
+    expect(outcomeTone(matched)).toBe('success');
+  });
+
+  it('says how many rows wait for somebody to confirm them', () => {
+    expect(summarise(summary({ created: 1, confirm: 2 }))).toBe('1 added, 2 waiting for you to confirm');
+  });
+
   it('counts one team as a team', () => {
     expect(summarise(summary({ created: 1, groups: 1 }))).toBe('1 added, 1 team created');
   });
