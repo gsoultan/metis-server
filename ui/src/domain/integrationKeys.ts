@@ -81,7 +81,10 @@ export type KeyStanding =
   | { kind: 'expired' }
   | { kind: 'revoked' };
 
-export function keyStanding(key: IntegrationKey, now: Date): KeyStanding {
+/** What keyStanding and sortKeys read of a key: any key Metis lists has these. */
+export type ExpiringKey = Pick<IntegrationKey, 'created_at' | 'expires_at' | 'revoked_at'>;
+
+export function keyStanding(key: ExpiringKey, now: Date): KeyStanding {
   if (key.revoked_at) return { kind: 'revoked' };
   if (!key.expires_at) return { kind: 'live' };
   const left = new Date(key.expires_at).getTime() - now.getTime();
@@ -95,8 +98,8 @@ export function keyStanding(key: IntegrationKey, now: Date): KeyStanding {
  * first, then the ones that stopped. A revoked or expired key stays listed so
  * an administrator can see what stopped working and when.
  */
-export function sortKeys(keys: readonly IntegrationKey[], now: Date): IntegrationKey[] {
-  const working = (key: IntegrationKey) => {
+export function sortKeys<K extends ExpiringKey>(keys: readonly K[], now: Date): K[] {
+  const working = (key: K) => {
     const kind = keyStanding(key, now).kind;
     return kind === 'live' || kind === 'expiring';
   };

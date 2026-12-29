@@ -113,6 +113,11 @@ export function PersonKeys({ token, onEnded }: { token: string; onEnded: () => v
                   <Table.Td>
                     <Text size="sm" fw={600}>{key.name}</Text>
                     <Text size="xs" c="dimmed" ff="monospace">{key.prefix}…</Text>
+                    {key.expires_at && (
+                      <Text size="xs" c="dimmed">
+                        {t('people.keys.expires', { date: new Date(key.expires_at).toLocaleDateString() })}
+                      </Text>
+                    )}
                   </Table.Td>
                   <Table.Td>
                     <Badge size="sm" variant="light" color={key.last_used_at ? 'teal' : 'gray'}>

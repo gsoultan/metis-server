@@ -20,4 +20,18 @@ describe('deactivating somebody who holds work', () => {
     expect(heldWorkToSend({ do: 'hand_over', to: 'dana', reason: ' Left ' }, 2)).toEqual({ do: 'hand_over', to: 'dana', reason: 'Left' });
     expect(heldWorkToSend({ do: 'release', to: 'dana', reason: 'Left' }, 2)).toEqual({ do: 'release', reason: 'Left' });
   });
+
+  it('forwards to the people and units named, and needs at least one', () => {
+    expect(activationReady({ do: 'forward', to: null, people: [], units: [], reason: 'Left' }, 2)).toBe(false);
+    expect(activationReady({ do: 'forward', to: null, units: ['Finance'], reason: 'Left' }, 2)).toBe(true);
+    expect(
+      activationReady({ do: 'forward', to: null, people: Array.from({ length: 51 }, (_, i) => `p${i}`), reason: 'Left' }, 2),
+    ).toBe(false);
+    expect(heldWorkToSend({ do: 'forward', to: 'dana', people: ['sari'], units: ['Finance'], reason: ' Left ' }, 2)).toEqual({
+      do: 'forward',
+      people: ['sari'],
+      units: ['Finance'],
+      reason: 'Left',
+    });
+  });
 });

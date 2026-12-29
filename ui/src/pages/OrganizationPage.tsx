@@ -17,11 +17,12 @@ import {
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { ArrowLeft, Building2, Edit2, FolderGit2, KeyRound, LayoutDashboard, Plus, Settings, Users } from 'lucide-react';
+import { ArrowLeft, Building2, Edit2, FolderGit2, Inbox, KeyRound, LayoutDashboard, Plus, Settings, Users } from 'lucide-react';
 import { useState } from 'react';
 
 import { AccountDialog } from '../components/access/AccountDialog';
 import { AccountRoleBadges } from '../components/access/AccountRoleBadges';
+import { InboxApps } from '../components/inboxApps/InboxApps';
 import { IntegrationKeys } from '../components/integrationKeys/IntegrationKeys';
 import { EmptyState, ErrorState, TableLoadingState } from '../components/state';
 import { hasRole } from '../domain/access';
@@ -162,6 +163,7 @@ function CurrentOrganization({ organization, tab, onTab }: CurrentOrganizationPr
           <Tabs.Tab value="members" leftSection={<Users size={16} />}>Members</Tabs.Tab>
           <Tabs.Tab value="projects" leftSection={<FolderGit2 size={16} />}>Projects</Tabs.Tab>
           {isAdministrator && <Tabs.Tab value="keys" leftSection={<KeyRound size={16} />}>API keys</Tabs.Tab>}
+          {isAdministrator && <Tabs.Tab value="inbox-apps" leftSection={<Inbox size={16} />}>Inbox apps</Tabs.Tab>}
           {isAdministrator && <Tabs.Tab value="settings" leftSection={<Settings size={16} />}>Settings</Tabs.Tab>}
         </Tabs.List>
 
@@ -182,6 +184,11 @@ function CurrentOrganization({ organization, tab, onTab }: CurrentOrganizationPr
         {isAdministrator && (
           <Tabs.Panel value="keys">
             <IntegrationKeys organizationName={organization.name} />
+          </Tabs.Panel>
+        )}
+        {isAdministrator && (
+          <Tabs.Panel value="inbox-apps">
+            <InboxApps organizationName={organization.name} />
           </Tabs.Panel>
         )}
         {isAdministrator && (

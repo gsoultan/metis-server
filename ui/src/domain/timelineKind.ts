@@ -36,6 +36,7 @@ const KINDS = new Map<string, TimelineKind>([
   ['task_claimed', 'claimed'],
   ['task_unclaimed', 'released'],
   ['task_assigned', 'assigned'],
+  ['task_forwarded', 'assigned'],
   ['task_delegated', 'delegated'],
   ['task_resolved', 'handedBack'],
   ['task_edited', 'edited'],

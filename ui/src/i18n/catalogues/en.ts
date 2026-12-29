@@ -97,6 +97,8 @@ const en: Catalogue = {
   // A hand-over on the timeline: who did it, from whom, to whom. The reason,
   // when there is one, follows after a colon and is whatever the person wrote.
   'timeline.assigned': '{actor} assigned "{task}" to {target}',
+  'timeline.forwarded': '{actor} offered "{task}" to {target}',
+  'timeline.via': 'Through {via}',
   'timeline.reassigned': '{actor} reassigned "{task}" from {previous} to {target}',
   'timeline.delegated': '{actor} delegated "{task}" to {target}',
   'timeline.delegatedFor': '{actor} delegated "{task}" from {previous} to {target}',
@@ -627,6 +629,7 @@ const en: Catalogue = {
   'people.keys.name': 'New key for',
   'people.keys.namePlaceholder': 'The system that will use it',
   'people.keys.make': 'Make key',
+  'people.keys.expires': 'Stops working {date}',
   'people.devices.title': 'Your devices for notifications',
   'people.devices.about': 'Your phone is added when you sign in to the app, and gets a notification when a task is waiting for you. Remove one you no longer use.',
   'people.devices.failed': 'That did not go through.',

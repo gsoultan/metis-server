@@ -17,6 +17,8 @@ const TASK = 'Approve the refund';
 describe('a hand-over on the timeline', () => {
   it.each([
     ['task_assigned', { actor: 'ana', target: 'citra' }, 'ana assigned "Approve the refund" to citra'],
+    ['task_forwarded', { actor: 'ana', target: 'citra, dewi, unit Finance', previous_holder: 'budi', reason: 'budi has left' },
+      'ana offered "Approve the refund" to citra, dewi, unit Finance: budi has left'],
     ['task_assigned', { actor: 'ana', target: 'citra', previous_holder: 'budi', reason: 'budi is on leave' },
       'ana reassigned "Approve the refund" from budi to citra: budi is on leave'],
     ['task_assigned', { actor: 'ana', target: 'citra', previous_holder: 'budi', candidate_override: true, reason: 'nobody in finance is in' },

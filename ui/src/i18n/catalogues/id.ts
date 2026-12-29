@@ -93,6 +93,8 @@ const id: Catalogue = {
   'handover.delegatedByYouMore': '{count, plural, other {dan # lainnya}}',
 
   'timeline.assigned': '{actor} menugaskan "{task}" kepada {target}',
+  'timeline.forwarded': '{actor} menawarkan "{task}" kepada {target}',
+  'timeline.via': 'Melalui {via}',
   'timeline.reassigned': '{actor} mengalihkan "{task}" dari {previous} kepada {target}',
   'timeline.delegated': '{actor} mendelegasikan "{task}" kepada {target}',
   'timeline.delegatedFor': '{actor} mendelegasikan "{task}" dari {previous} kepada {target}',
@@ -581,6 +583,7 @@ const id: Catalogue = {
   'people.keys.name': 'Kunci baru untuk',
   'people.keys.namePlaceholder': 'Sistem yang akan memakainya',
   'people.keys.make': 'Buat kunci',
+  'people.keys.expires': 'Berhenti berlaku {date}',
   'people.devices.title': 'Perangkat Anda untuk notifikasi',
   'people.devices.about': 'Ponsel Anda ditambahkan saat Anda masuk ke aplikasi, dan menerima notifikasi saat ada tugas yang menunggu Anda. Hapus yang tidak lagi Anda pakai.',
   'people.devices.failed': 'Tindakan itu tidak berhasil.',
