@@ -199,6 +199,14 @@ tab lists each key's roles, expiry and last use, and revokes it. A key
 never carries the administrator role, and cannot reach the organization's
 users, settings or keys.
 
+An app that works people's inboxes for the whole organization, such as a chat
+bot, uses one **inbox app** key (`mib_…`) instead, made under
+**Organizations → (the organization) → Inbox apps**. Each call names the person
+it acts for in the `Metis-Act-As` header, and can be limited to chosen units.
+The same tab sets how long a person's own keys live, or turns them off. These
+keys are the engine's, so they need an engine that has them (newer than
+v1.1.0).
+
 Through metis-server, the engine's `METIS_TRUSTED_PROXIES` matters for
 programs too: without it a busy program shares one rate limit with every
 person using the web app. When the engine cannot be reached, metis-server
