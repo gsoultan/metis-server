@@ -251,7 +251,7 @@ const id: Catalogue = {
   'page.organizationFields.title': 'Kolom orang',
   'page.organizationFields.subtitle': 'Data yang disimpan organisasi tentang orangnya, seperti departemen, golongan, dan lokasi. Semua proyek memakainya bersama, dan sebuah langkah bisa ditawarkan ke orang yang cocok.',
   'page.organizationSharing.title': 'Berbagi',
-  'page.organizationSharing.subtitle': 'Orang yang dibagikan antara organisasi ini dan organisasi lain. Pembagian menunggu sampai organisasi lain menerimanya, dan kedua pihak bisa mengakhirinya.',
+  'page.organizationSharing.subtitle': 'Orang dan seluruh unit yang dibagikan antara organisasi ini dan organisasi lain. Pembagian menunggu sampai organisasi lain menerimanya, dan kedua pihak bisa mengakhirinya.',
   'page.groups.title': 'Grup admin',
   'page.groups.subtitle': 'Grup pengguna admin yang menjalankan Metis, dan peran yang diberikan tiap grup. Bukan unit tempat orang dalam proses Anda berada.',
   'page.projects.title': 'Proyek',

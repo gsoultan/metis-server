@@ -4,6 +4,7 @@ import { useState } from 'react';
 
 import { MAX_UNIT_NAME_LENGTH, parentChoices, UNIT_KINDS, unitPath, type Unit } from '../../domain/units';
 import { useChangeUnit, useCreateUnit } from '../../hooks/useUnits';
+import { UnitSharingSection } from '../organizationPeople/UnitSharingSection';
 import { FormerNames } from './FormerNames';
 
 /** The most characters a unit's type keeps, as the engine allows. */
@@ -93,6 +94,7 @@ export function UnitDialog({ unit, units, onClose }: UnitDialogProps) {
           {unit && (
             <FormerNames owner={{ kind: 'unit', id: unit.id }} current={unit.name} names={unit.former_names ?? []} canChange />
           )}
+          {unit && <UnitSharingSection unit={unit} canChange />}
           <Select
             label="Inside"
             placeholder="At the top"
