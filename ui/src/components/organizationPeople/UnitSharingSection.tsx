@@ -3,13 +3,12 @@ import { Link } from '@tanstack/react-router';
 import { Share2 } from 'lucide-react';
 import { useState } from 'react';
 
-import type { OrganizationGroup } from '../../domain/organizationPeople';
 import { peopleCount } from '../../domain/unitShares';
 import { useUnitShares } from '../../hooks/useOrganizationPeople';
 import { ShareUnitDialog } from './ShareUnitDialog';
 
 /** Which organizations a unit is shared with, and the way to share it with another. */
-export function UnitSharingSection({ unit, canChange }: { unit: OrganizationGroup; canChange: boolean }) {
+export function UnitSharingSection({ unit, canChange }: { unit: { id: string; name: string }; canChange: boolean }) {
   const { data } = useUnitShares();
   const [sharing, setSharing] = useState(false);
   const shares = (data?.outgoing ?? []).filter((share) => share.unit.id === unit.id);

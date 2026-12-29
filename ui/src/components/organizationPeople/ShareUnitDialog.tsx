@@ -2,7 +2,6 @@ import { Button, Group, List, Modal, Select, Stack, Text } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useState } from 'react';
 
-import type { OrganizationGroup } from '../../domain/organizationPeople';
 import { useOrganizations } from '../../hooks/useOrganization';
 import { useShareUnit } from '../../hooks/useOrganizationPeople';
 import { useAppStore } from '../../store/useAppStore';
@@ -19,7 +18,7 @@ export function ShareUnitDialog({
   alreadySharedWith,
   onClose,
 }: {
-  unit: OrganizationGroup | null;
+  unit: { id: string; name: string } | null;
   alreadySharedWith: string[];
   onClose: () => void;
 }) {
@@ -30,7 +29,7 @@ export function ShareUnitDialog({
   );
 }
 
-function ShareForm({ unit, alreadySharedWith, onClose }: { unit: OrganizationGroup; alreadySharedWith: string[]; onClose: () => void }) {
+function ShareForm({ unit, alreadySharedWith, onClose }: { unit: { id: string; name: string }; alreadySharedWith: string[]; onClose: () => void }) {
   const currentOrganizationId = useAppStore((state) => state.currentOrganizationId);
   const { data } = useOrganizations();
   const share = useShareUnit();

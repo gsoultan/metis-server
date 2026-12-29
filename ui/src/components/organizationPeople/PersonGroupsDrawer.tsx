@@ -21,10 +21,10 @@ const ROLE_OPTIONS = [
 ];
 
 /**
- * The groups one person is in, their part in each, and their main group.
+ * The units one person is in, their part in each, and their main unit.
  *
- * A person can sit in any number of groups and head some of them. The main
- * group is the one "the starter's department" means when they are in more than
+ * A person can sit in any number of units and head some of them. The main
+ * unit is the one "the starter's department" means when they are in more than
  * one; marking another takes the mark off the old one.
  */
 export function PersonGroupsDrawer({
@@ -77,7 +77,7 @@ function PersonGroups({ person, groups, canChange }: { person: OrganizationPerso
         </Text>
         {person.shared_from && (
           <Text size="sm" c="dimmed">
-            {`Shared by ${person.shared_from.name}. Their name and email come from there; their groups here are this organization's own.`}
+            {`Shared by ${person.shared_from.name}. Their name and email come from there; their units here are this organization's own.`}
           </Text>
         )}
       </Stack>
@@ -86,19 +86,19 @@ function PersonGroups({ person, groups, canChange }: { person: OrganizationPerso
 
       <Stack gap="xs">
         <Group justify="space-between">
-          <Text fw={600} size="sm">Groups</Text>
-          <Text size="xs" c="dimmed">{memberOf.length === 1 ? 'In 1 group' : `In ${memberOf.length} groups`}</Text>
+          <Text fw={600} size="sm">Units</Text>
+          <Text size="xs" c="dimmed">{memberOf.length === 1 ? 'In 1 unit' : `In ${memberOf.length} units`}</Text>
         </Group>
 
         {memberOf.length === 0 ? (
-          <Text size="sm" c="dimmed">Not in any group yet.</Text>
+          <Text size="sm" c="dimmed">Not in any unit yet.</Text>
         ) : (
           <Table verticalSpacing="sm">
             <Table.Thead>
               <Table.Tr>
-                <Table.Th>Group</Table.Th>
+                <Table.Th>Unit</Table.Th>
                 <Table.Th>Role</Table.Th>
-                <Table.Th>Main group</Table.Th>
+                <Table.Th>Main unit</Table.Th>
                 {canChange && <Table.Th />}
               </Table.Tr>
             </Table.Thead>
@@ -139,7 +139,7 @@ function PersonGroups({ person, groups, canChange }: { person: OrganizationPerso
                     </Table.Td>
                     <Table.Td>
                       <Switch
-                        aria-label={`Make ${group.name} ${name}'s main group`}
+                        aria-label={`Make ${group.name} ${name}'s main unit`}
                         checked={main}
                         disabled={!canChange}
                         onChange={(event) =>
@@ -147,14 +147,14 @@ function PersonGroups({ person, groups, canChange }: { person: OrganizationPerso
                             group,
                             head ? 'head' : 'member',
                             event.currentTarget.checked,
-                            event.currentTarget.checked ? `${group.name} is ${name}'s main group.` : `${name} has no main group.`,
+                            event.currentTarget.checked ? `${group.name} is ${name}'s main unit.` : `${name} has no main unit.`,
                           )
                         }
                       />
                     </Table.Td>
                     {canChange && (
                       <Table.Td ta="right">
-                        <Tooltip label="Take them out of this group">
+                        <Tooltip label="Take them out of this unit">
                           <ActionIcon
                             variant="subtle"
                             color="red"
@@ -180,16 +180,16 @@ function PersonGroups({ person, groups, canChange }: { person: OrganizationPerso
         )}
 
         <Text size="xs" c="dimmed">
-          The main group answers &quot;the starter&apos;s department&quot; when a person sits in more than one. Being in a
-          group also counts as being in the groups it sits in.
+          The main unit answers &quot;the starter&apos;s department&quot; when a person sits in more than one. Being in a
+          unit also counts as being in the units it sits in.
         </Text>
       </Stack>
 
       {canChange && others.length > 0 && (
         <Group align="flex-end" gap="sm">
           <Select
-            label="Add to a group"
-            placeholder="Choose a group"
+            label="Add to a unit"
+            placeholder="Choose a unit"
             data={others}
             value={adding}
             onChange={setAdding}

@@ -1,7 +1,7 @@
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import type { GroupChange, GroupRole, NewGroup } from '../domain/organizationPeople';
+import type { GroupRole } from '../domain/organizationPeople';
 import { organizationPeopleService, type OrganizationPeopleQuery } from '../services/domains/organizationPeopleService';
 import { unitShareService } from '../services/domains/unitShareService';
 import { errorMessage } from '../services/shared/errors';
@@ -38,16 +38,6 @@ export const useOrganizationGroups = () => {
     queryKey: [...organizationKey(organizationId), 'groups'],
     queryFn: ({ signal }) => organizationPeopleService.listOrganizationGroups(organizationId!, signal),
     enabled,
-  });
-};
-
-/** The people in one group, with their part in it. */
-export const useOrganizationGroupMembers = (groupId: string | null) => {
-  const { organizationId, enabled } = useOrganization();
-  return useQuery({
-    queryKey: [...organizationKey(organizationId), 'groups', groupId, 'members'],
-    queryFn: ({ signal }) => organizationPeopleService.listOrganizationGroupMembers(organizationId!, groupId!, signal),
-    enabled: enabled && !!groupId,
   });
 };
 
@@ -88,31 +78,18 @@ function useOrganizationMutation<Input, Output>(
   });
 }
 
-export const useCreateOrganizationGroup = () =>
-  useOrganizationMutation((organizationId, group: NewGroup) => organizationPeopleService.createOrganizationGroup(organizationId, group), 'The group could not be made');
-
-export const useChangeOrganizationGroup = () =>
-  useOrganizationMutation(
-    (organizationId, { id, change }: { id: string; change: GroupChange }) =>
-      organizationPeopleService.changeOrganizationGroup(organizationId, id, change),
-    'The group could not be changed',
-  );
-
-export const useDeleteOrganizationGroup = () =>
-  useOrganizationMutation((organizationId, id: string) => organizationPeopleService.deleteOrganizationGroup(organizationId, id), 'The group could not be deleted');
-
 export const useSetOrganizationGroupMember = () =>
   useOrganizationMutation(
     (organizationId, { groupId, personId, role, main }: { groupId: string; personId: string; role: GroupRole; main: boolean }) =>
       organizationPeopleService.setOrganizationGroupMember(organizationId, groupId, personId, role, main),
-    'Their part in the group could not be saved',
+    'Their part in the unit could not be saved',
   );
 
 export const useRemoveOrganizationGroupMember = () =>
   useOrganizationMutation(
     (organizationId, { groupId, personId }: { groupId: string; personId: string }) =>
       organizationPeopleService.removeOrganizationGroupMember(organizationId, groupId, personId),
-    'They could not be taken out of the group',
+    'They could not be taken out of the unit',
   );
 
 export const useSharePerson = () =>
