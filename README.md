@@ -204,8 +204,7 @@ bot, uses one **inbox app** key (`mib_…`) instead, made under
 **Organizations → (the organization) → Inbox apps**. Each call names the person
 it acts for in the `Metis-Act-As` header, and can be limited to chosen units.
 The same tab sets how long a person's own keys live, or turns them off. These
-keys are the engine's, so they need an engine that has them (newer than
-v1.1.0).
+keys are the engine's, so they need engine v1.2.0 or later.
 
 Through metis-server, the engine's `METIS_TRUSTED_PROXIES` matters for
 programs too: without it a busy program shares one rate limit with every
