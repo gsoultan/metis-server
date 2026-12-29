@@ -33,6 +33,30 @@ export interface PersonProject {
   organization: { id: string; name: string };
   home?: boolean;
   open: number;
+  /** Where that organization's mail to them goes. Absent from engines before it was added. */
+  email?: string;
+}
+
+/** A position the person holds in a unit a task is offered to. */
+export interface TaskPosition {
+  group_id: string;
+  group_name: string;
+  /** The unit's label: Division, Committee, Board. */
+  kind?: string;
+  head?: boolean;
+  title?: string;
+}
+
+/** Why a task is the person's: it names them, or it came through their positions. */
+export interface TaskReason {
+  by_name?: boolean;
+  positions?: TaskPosition[];
+}
+
+/** One project's tasks, and why each is the person's, by task id. */
+export interface PersonTaskList {
+  tasks: PersonTask[];
+  because: Record<string, TaskReason>;
 }
 
 /** A People session: the token, until when it is good, and whose it is. */
@@ -90,6 +114,19 @@ export const peopleService = {
     const path = projectId ? `/people/tasks?project_id=${encodeURIComponent(projectId)}` : "/people/tasks";
     const data = raiseIfRefused(await asPerson<{ tasks?: PersonTask[]; err?: string }>(token, path, { signal }));
     return data.tasks ?? [];
+  },
+
+  /**
+   * listTasks, with why each task is the person's. Up to 200 tasks: an inbox
+   * shows them all at once, across every organization.
+   */
+  async listTasksWithReasons(token: string, signal?: AbortSignal, projectId?: string): Promise<PersonTaskList> {
+    const query = new URLSearchParams({ page_size: "200" });
+    if (projectId) query.set("project_id", projectId);
+    const data = raiseIfRefused(
+      await asPerson<{ tasks?: PersonTask[]; because?: Record<string, TaskReason>; err?: string }>(token, `/people/tasks?${query}`, { signal }),
+    );
+    return { tasks: data.tasks ?? [], because: data.because ?? {} };
   },
 
   /**
