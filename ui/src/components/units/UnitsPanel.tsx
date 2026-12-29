@@ -10,10 +10,9 @@ import {
   Stack,
   Table,
   Text,
-  ThemeIcon,
   Tooltip,
 } from '@mantine/core';
-import { AlertTriangle, Building2, FolderTree, Pencil, Plus, Trash2, Users } from 'lucide-react';
+import { AlertTriangle, Building2, Pencil, Plus, Trash2, Users } from 'lucide-react';
 import { useState } from 'react';
 
 import { flatTree, personName, unitTree, type Unit, type UnitNode } from '../../domain/units';
@@ -43,19 +42,7 @@ export function UnitsPanel({ canChange }: { canChange: boolean }) {
   return (
     <Card withBorder radius="lg" p="lg">
       <Stack gap="md">
-        <Group justify="space-between" align="flex-start">
-          <Group gap="sm">
-            <ThemeIcon variant="light" color="indigo" size="lg" radius="md">
-              <FolderTree size={18} />
-            </ThemeIcon>
-            <Stack gap={0}>
-              <Text fw={700}>Units</Text>
-              <Text size="xs" c="dimmed">
-                The parts of the organization, each inside the one above. A step can offer work to a unit, or to
-                the people in it and the units inside it.
-              </Text>
-            </Stack>
-          </Group>
+        <Group justify="flex-end" align="flex-start">
           <Group gap="xs">
             <SegmentedControl
               size="xs"
@@ -212,7 +199,7 @@ function ChartBranch({ node, onOpen }: { node: UnitNode; onOpen: (unit: Unit) =>
       >
         <Text size="sm" fw={600}>{unit.name}</Text>
         <Text size="xs" c="dimmed">
-          {[unit.kind, unit.heads.length > 0 ? personName(unit.heads[0]) : '', `${unit.members} people`].filter(Boolean).join(' · ')}
+          {[unit.kind, unit.heads.length > 0 ? personName(unit.heads[0]) : '', unit.members === 1 ? '1 person' : `${unit.members} people`].filter(Boolean).join(' · ')}
         </Text>
       </Paper>
       {children.length > 0 && (

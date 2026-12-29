@@ -6,15 +6,15 @@ test.describe('groups', () => {
   test('a new group is listed and can be found', async ({ page }) => {
     const name = uniqueName('e2e-reviewers').replace(/\s/g, '-');
     await page.goto('/groups');
-    await page.getByRole('button', { name: 'New Group' }).click();
-    const dialog = page.getByRole('dialog', { name: 'New Group' });
+    await page.getByRole('button', { name: 'New admin group' }).click();
+    const dialog = page.getByRole('dialog', { name: 'New admin group' });
     await expect(dialog.getByRole('button', { name: 'Create' })).toBeDisabled();
-    await dialog.getByRole('textbox', { name: 'Group Name' }).fill(name);
+    await dialog.getByRole('textbox', { name: 'Name' }).fill(name);
     await dialog.getByRole('textbox', { name: 'Description' }).fill('Created by the end-to-end suite');
     await dialog.getByRole('button', { name: 'Create' }).click();
     await expect(dialog).toBeHidden();
 
-    await page.getByRole('textbox', { name: 'Search groups' }).fill(name);
+    await page.getByRole('textbox', { name: 'Search admin groups' }).fill(name);
     await expect(page.getByRole('row', { name: new RegExp(name) })).toBeVisible();
   });
 });

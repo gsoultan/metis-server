@@ -34,12 +34,12 @@ const SEARCH_PAUSE_MS = 250;
 
 /**
  * Everyone in the organization who can be given work: one record per person,
- * which every project names from, in any number of groups.
+ * which every project names from, in any number of units.
  *
  * Each project's People page still brings people in and says which of them
  * that project may give work to; this page is where they are one person.
  */
-export function OrganizationPeople() {
+export function OrganizationPeople({ embedded = false }: { embedded?: boolean } = {}) {
   const { t } = useTranslation();
   const access = useViewerAccess();
   const isAdmin = hasRole(access, PRIVILEGED_ROLE);
@@ -70,7 +70,7 @@ export function OrganizationPeople() {
 
   return (
     <Stack gap="xl">
-      <PageHeader title={t('page.organizationPeople.title')} description={t('page.organizationPeople.subtitle')} />
+      {!embedded && <PageHeader title={t('page.organizationPeople.title')} description={t('page.organizationPeople.subtitle')} />}
 
       <Card withBorder radius="lg" p={0}>
         <Group p="md" justify="space-between">
@@ -89,7 +89,7 @@ export function OrganizationPeople() {
             <Text size="xs" c="dimmed">
               {sentQuery
                 ? `${total.toLocaleString()} ${total === 1 ? 'matches' : 'match'}`
-                : `${total.toLocaleString()} ${total === 1 ? 'person' : 'people'} · ${groups.length} ${groups.length === 1 ? 'group' : 'groups'}`}
+                : `${total.toLocaleString()} ${total === 1 ? 'person' : 'people'} · ${groups.length} ${groups.length === 1 ? 'unit' : 'units'}`}
             </Text>
           )}
         </Group>
@@ -118,7 +118,7 @@ export function OrganizationPeople() {
               <Table.Thead>
                 <Table.Tr>
                   <Table.Th>Person</Table.Th>
-                  <Table.Th>Groups</Table.Th>
+                  <Table.Th>Units</Table.Th>
                   <Table.Th>Reports to</Table.Th>
                   {gradeField && <Table.Th>{gradeField.label}</Table.Th>}
                   <Table.Th>Works in projects</Table.Th>
@@ -182,8 +182,8 @@ export function OrganizationPeople() {
                       </Table.Td>
                       <Table.Td ta="right">
                         <Group gap={4} justify="flex-end" wrap="nowrap">
-                          <Tooltip label={isDesigner ? 'Put them in groups or take them out' : 'See their groups'}>
-                            <ActionIcon variant="subtle" aria-label={`The groups of ${name}`} onClick={() => setGroupsOf(person.id)}>
+                          <Tooltip label={isDesigner ? 'Put them in units or take them out' : 'See their units'}>
+                            <ActionIcon variant="subtle" aria-label={`The units of ${name}`} onClick={() => setGroupsOf(person.id)}>
                               <UsersRound size={16} />
                             </ActionIcon>
                           </Tooltip>

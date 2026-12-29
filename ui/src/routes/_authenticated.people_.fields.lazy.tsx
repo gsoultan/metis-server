@@ -4,14 +4,14 @@ import { useEffect } from 'react'
 import { OrganizationFields } from '../pages/OrganizationFields'
 import { useAppStore } from '../store/useAppStore'
 
-export const Route = createLazyFileRoute('/_authenticated/organization/fields')({
-  component: OrganizationFieldsRoute,
+export const Route = createLazyFileRoute('/_authenticated/people_/fields')({
+  component: FieldsRoute,
 })
 
-function OrganizationFieldsRoute() {
+function FieldsRoute() {
   const { setActiveTab } = useAppStore()
   useEffect(() => {
-    setActiveTab('organization-fields')
+    setActiveTab('people-fields')
   }, [setActiveTab])
 
   return <OrganizationFields />

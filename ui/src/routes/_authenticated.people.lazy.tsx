@@ -10,11 +10,11 @@ export const Route = createLazyFileRoute('/_authenticated/people')({
 
 function ParticipantListRoute() {
   const { setActiveTab } = useAppStore()
-  const { tab } = Route.useSearch()
+  const { view } = Route.useSearch()
   const navigate = useNavigate({ from: '/people' })
   useEffect(() => {
     setActiveTab('people')
   }, [setActiveTab])
 
-  return <ParticipantList tab={tab} onTab={(next) => void navigate({ search: { tab: next } })} />
+  return <ParticipantList view={view} onView={(next) => void navigate({ search: { view: next } })} />
 }

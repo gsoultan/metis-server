@@ -4,14 +4,14 @@ import { useEffect } from 'react'
 import { OrganizationSharing } from '../pages/OrganizationSharing'
 import { useAppStore } from '../store/useAppStore'
 
-export const Route = createLazyFileRoute('/_authenticated/organization/sharing')({
-  component: OrganizationSharingRoute,
+export const Route = createLazyFileRoute('/_authenticated/people_/sharing')({
+  component: SharingRoute,
 })
 
-function OrganizationSharingRoute() {
+function SharingRoute() {
   const { setActiveTab } = useAppStore()
   useEffect(() => {
-    setActiveTab('organization-sharing')
+    setActiveTab('people-sharing')
   }, [setActiveTab])
 
   return <OrganizationSharing />

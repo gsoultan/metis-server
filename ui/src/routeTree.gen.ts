@@ -44,6 +44,10 @@ import { Route as AuthenticatedOrganizationGroupsRouteImport } from './routes/_a
 import { Route as AuthenticatedOrganizationPeopleRouteImport } from './routes/_authenticated.organization.people'
 import { Route as AuthenticatedOrganizationSharingRouteImport } from './routes/_authenticated.organization.sharing'
 import { Route as AuthenticatedOrganizationsOrganizationIdRouteImport } from './routes/_authenticated.organizations_.$organizationId'
+import { Route as AuthenticatedPeopleFieldsRouteImport } from './routes/_authenticated.people_.fields'
+import { Route as AuthenticatedPeopleRolesRouteImport } from './routes/_authenticated.people_.roles'
+import { Route as AuthenticatedPeopleSharingRouteImport } from './routes/_authenticated.people_.sharing'
+import { Route as AuthenticatedPeopleUnitsRouteImport } from './routes/_authenticated.people_.units'
 import { Route as AuthenticatedPlatformOrganizationsRouteImport } from './routes/_authenticated.platform_.organizations'
 import { Route as AuthenticatedPlatformTeamRouteImport } from './routes/_authenticated.platform_.team'
 import { Route as AuthenticatedPlatformOrganizationsOrganizationIdRouteImport } from './routes/_authenticated.platform_.organizations_.$organizationId'
@@ -244,41 +248,25 @@ const AuthenticatedOrganizationFieldsRoute =
     id: '/organization/fields',
     path: '/organization/fields',
     getParentRoute: () => AuthenticatedRoute,
-  } as any).lazy(() =>
-    import('./routes/_authenticated.organization.fields.lazy').then(
-      (d) => d.Route,
-    ),
-  )
+  } as any)
 const AuthenticatedOrganizationGroupsRoute =
   AuthenticatedOrganizationGroupsRouteImport.update({
     id: '/organization/groups',
     path: '/organization/groups',
     getParentRoute: () => AuthenticatedRoute,
-  } as any).lazy(() =>
-    import('./routes/_authenticated.organization.groups.lazy').then(
-      (d) => d.Route,
-    ),
-  )
+  } as any)
 const AuthenticatedOrganizationPeopleRoute =
   AuthenticatedOrganizationPeopleRouteImport.update({
     id: '/organization/people',
     path: '/organization/people',
     getParentRoute: () => AuthenticatedRoute,
-  } as any).lazy(() =>
-    import('./routes/_authenticated.organization.people.lazy').then(
-      (d) => d.Route,
-    ),
-  )
+  } as any)
 const AuthenticatedOrganizationSharingRoute =
   AuthenticatedOrganizationSharingRouteImport.update({
     id: '/organization/sharing',
     path: '/organization/sharing',
     getParentRoute: () => AuthenticatedRoute,
-  } as any).lazy(() =>
-    import('./routes/_authenticated.organization.sharing.lazy').then(
-      (d) => d.Route,
-    ),
-  )
+  } as any)
 const AuthenticatedOrganizationsOrganizationIdRoute =
   AuthenticatedOrganizationsOrganizationIdRouteImport.update({
     id: '/organizations_/$organizationId',
@@ -288,6 +276,38 @@ const AuthenticatedOrganizationsOrganizationIdRoute =
     import('./routes/_authenticated.organizations_.$organizationId.lazy').then(
       (d) => d.Route,
     ),
+  )
+const AuthenticatedPeopleFieldsRoute =
+  AuthenticatedPeopleFieldsRouteImport.update({
+    id: '/people_/fields',
+    path: '/people/fields',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any).lazy(() =>
+    import('./routes/_authenticated.people_.fields.lazy').then((d) => d.Route),
+  )
+const AuthenticatedPeopleRolesRoute =
+  AuthenticatedPeopleRolesRouteImport.update({
+    id: '/people_/roles',
+    path: '/people/roles',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any).lazy(() =>
+    import('./routes/_authenticated.people_.roles.lazy').then((d) => d.Route),
+  )
+const AuthenticatedPeopleSharingRoute =
+  AuthenticatedPeopleSharingRouteImport.update({
+    id: '/people_/sharing',
+    path: '/people/sharing',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any).lazy(() =>
+    import('./routes/_authenticated.people_.sharing.lazy').then((d) => d.Route),
+  )
+const AuthenticatedPeopleUnitsRoute =
+  AuthenticatedPeopleUnitsRouteImport.update({
+    id: '/people_/units',
+    path: '/people/units',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any).lazy(() =>
+    import('./routes/_authenticated.people_.units.lazy').then((d) => d.Route),
   )
 const AuthenticatedPlatformOrganizationsRoute =
   AuthenticatedPlatformOrganizationsRouteImport.update({
@@ -353,6 +373,10 @@ export interface FileRoutesByFullPath {
   '/organization/people': typeof AuthenticatedOrganizationPeopleRoute
   '/organization/sharing': typeof AuthenticatedOrganizationSharingRoute
   '/organizations/$organizationId': typeof AuthenticatedOrganizationsOrganizationIdRoute
+  '/people/fields': typeof AuthenticatedPeopleFieldsRoute
+  '/people/roles': typeof AuthenticatedPeopleRolesRoute
+  '/people/sharing': typeof AuthenticatedPeopleSharingRoute
+  '/people/units': typeof AuthenticatedPeopleUnitsRoute
   '/platform/organizations': typeof AuthenticatedPlatformOrganizationsRoute
   '/platform/team': typeof AuthenticatedPlatformTeamRoute
   '/platform/organizations/$organizationId': typeof AuthenticatedPlatformOrganizationsOrganizationIdRoute
@@ -392,6 +416,10 @@ export interface FileRoutesByTo {
   '/organization/people': typeof AuthenticatedOrganizationPeopleRoute
   '/organization/sharing': typeof AuthenticatedOrganizationSharingRoute
   '/organizations/$organizationId': typeof AuthenticatedOrganizationsOrganizationIdRoute
+  '/people/fields': typeof AuthenticatedPeopleFieldsRoute
+  '/people/roles': typeof AuthenticatedPeopleRolesRoute
+  '/people/sharing': typeof AuthenticatedPeopleSharingRoute
+  '/people/units': typeof AuthenticatedPeopleUnitsRoute
   '/platform/organizations': typeof AuthenticatedPlatformOrganizationsRoute
   '/platform/team': typeof AuthenticatedPlatformTeamRoute
   '/platform/organizations/$organizationId': typeof AuthenticatedPlatformOrganizationsOrganizationIdRoute
@@ -433,6 +461,10 @@ export interface FileRoutesById {
   '/_authenticated/organization/people': typeof AuthenticatedOrganizationPeopleRoute
   '/_authenticated/organization/sharing': typeof AuthenticatedOrganizationSharingRoute
   '/_authenticated/organizations_/$organizationId': typeof AuthenticatedOrganizationsOrganizationIdRoute
+  '/_authenticated/people_/fields': typeof AuthenticatedPeopleFieldsRoute
+  '/_authenticated/people_/roles': typeof AuthenticatedPeopleRolesRoute
+  '/_authenticated/people_/sharing': typeof AuthenticatedPeopleSharingRoute
+  '/_authenticated/people_/units': typeof AuthenticatedPeopleUnitsRoute
   '/_authenticated/platform_/organizations': typeof AuthenticatedPlatformOrganizationsRoute
   '/_authenticated/platform_/team': typeof AuthenticatedPlatformTeamRoute
   '/_authenticated/platform_/organizations_/$organizationId': typeof AuthenticatedPlatformOrganizationsOrganizationIdRoute
@@ -474,6 +506,10 @@ export interface FileRouteTypes {
     | '/organization/people'
     | '/organization/sharing'
     | '/organizations/$organizationId'
+    | '/people/fields'
+    | '/people/roles'
+    | '/people/sharing'
+    | '/people/units'
     | '/platform/organizations'
     | '/platform/team'
     | '/platform/organizations/$organizationId'
@@ -513,6 +549,10 @@ export interface FileRouteTypes {
     | '/organization/people'
     | '/organization/sharing'
     | '/organizations/$organizationId'
+    | '/people/fields'
+    | '/people/roles'
+    | '/people/sharing'
+    | '/people/units'
     | '/platform/organizations'
     | '/platform/team'
     | '/platform/organizations/$organizationId'
@@ -553,6 +593,10 @@ export interface FileRouteTypes {
     | '/_authenticated/organization/people'
     | '/_authenticated/organization/sharing'
     | '/_authenticated/organizations_/$organizationId'
+    | '/_authenticated/people_/fields'
+    | '/_authenticated/people_/roles'
+    | '/_authenticated/people_/sharing'
+    | '/_authenticated/people_/units'
     | '/_authenticated/platform_/organizations'
     | '/_authenticated/platform_/team'
     | '/_authenticated/platform_/organizations_/$organizationId'
@@ -813,6 +857,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedOrganizationsOrganizationIdRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/people_/fields': {
+      id: '/_authenticated/people_/fields'
+      path: '/people/fields'
+      fullPath: '/people/fields'
+      preLoaderRoute: typeof AuthenticatedPeopleFieldsRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/people_/roles': {
+      id: '/_authenticated/people_/roles'
+      path: '/people/roles'
+      fullPath: '/people/roles'
+      preLoaderRoute: typeof AuthenticatedPeopleRolesRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/people_/sharing': {
+      id: '/_authenticated/people_/sharing'
+      path: '/people/sharing'
+      fullPath: '/people/sharing'
+      preLoaderRoute: typeof AuthenticatedPeopleSharingRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/people_/units': {
+      id: '/_authenticated/people_/units'
+      path: '/people/units'
+      fullPath: '/people/units'
+      preLoaderRoute: typeof AuthenticatedPeopleUnitsRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/platform_/organizations': {
       id: '/_authenticated/platform_/organizations'
       path: '/platform/organizations'
@@ -868,6 +940,10 @@ interface AuthenticatedRouteChildren {
   AuthenticatedOrganizationPeopleRoute: typeof AuthenticatedOrganizationPeopleRoute
   AuthenticatedOrganizationSharingRoute: typeof AuthenticatedOrganizationSharingRoute
   AuthenticatedOrganizationsOrganizationIdRoute: typeof AuthenticatedOrganizationsOrganizationIdRoute
+  AuthenticatedPeopleFieldsRoute: typeof AuthenticatedPeopleFieldsRoute
+  AuthenticatedPeopleRolesRoute: typeof AuthenticatedPeopleRolesRoute
+  AuthenticatedPeopleSharingRoute: typeof AuthenticatedPeopleSharingRoute
+  AuthenticatedPeopleUnitsRoute: typeof AuthenticatedPeopleUnitsRoute
   AuthenticatedPlatformOrganizationsRoute: typeof AuthenticatedPlatformOrganizationsRoute
   AuthenticatedPlatformTeamRoute: typeof AuthenticatedPlatformTeamRoute
   AuthenticatedPlatformOrganizationsOrganizationIdRoute: typeof AuthenticatedPlatformOrganizationsOrganizationIdRoute
@@ -905,6 +981,10 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedOrganizationSharingRoute: AuthenticatedOrganizationSharingRoute,
   AuthenticatedOrganizationsOrganizationIdRoute:
     AuthenticatedOrganizationsOrganizationIdRoute,
+  AuthenticatedPeopleFieldsRoute: AuthenticatedPeopleFieldsRoute,
+  AuthenticatedPeopleRolesRoute: AuthenticatedPeopleRolesRoute,
+  AuthenticatedPeopleSharingRoute: AuthenticatedPeopleSharingRoute,
+  AuthenticatedPeopleUnitsRoute: AuthenticatedPeopleUnitsRoute,
   AuthenticatedPlatformOrganizationsRoute:
     AuthenticatedPlatformOrganizationsRoute,
   AuthenticatedPlatformTeamRoute: AuthenticatedPlatformTeamRoute,

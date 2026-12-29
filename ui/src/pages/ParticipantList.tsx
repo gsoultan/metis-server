@@ -16,7 +16,7 @@ import {
   ThemeIcon,
   Tooltip,
 } from '@mantine/core';
-import { BadgeCheck, Briefcase, Eraser, FolderTree, IdCard, KeyRound, ListChecks, Network, Plane, RefreshCw, Search, Trash2, Upload, UserCheck, UserCircle, UserX, Users } from 'lucide-react';
+import { Briefcase, Building, Eraser, IdCard, KeyRound, Network, Plane, RefreshCw, Search, Trash2, Upload, UserCheck, UserCircle, UserX, Users } from 'lucide-react';
 import { useDebouncedValue } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
 import dayjs from 'dayjs';
@@ -27,14 +27,12 @@ import { PageHeader } from '../components/PageHeader';
 import { NewPasswordInput } from '../components/password/NewPasswordInput';
 import { ParticipantActivation } from '../components/ParticipantActivation';
 import { PersonPlaceDialog } from '../components/units/PersonPlaceDialog';
-import { RolesPanel } from '../components/units/RolesPanel';
-import { UnitsPanel } from '../components/units/UnitsPanel';
+import { ProjectPeopleScope } from '../components/people/ProjectPeopleScope';
 import { mainPosition, personName, positionLabel } from '../domain/units';
 import { ParticipantFields } from '../components/ParticipantFields';
 import { ParticipantAway } from '../components/ParticipantAway';
 import { ParticipantChain } from '../components/ParticipantChain';
 import { awayLabel } from '../domain/participantAway';
-import { PersonFields } from '../components/PersonFields';
 import { DeviceCount } from '../components/DeviceCount';
 import { ParticipantDevices } from '../components/ParticipantDevices';
 import { useDeviceCounts } from '../hooks/useParticipantDevices';
@@ -47,6 +45,7 @@ import { useSources, useSyncPerson } from '../hooks/useParticipantSources';
 import { errorMessage } from '../services/shared/errors';
 import { PeopleSwitchOver } from '../components/PeopleSwitchOver';
 import { PeopleCleanUp } from '../components/PeopleCleanUp';
+import { OrganizationPeople } from './OrganizationPeople';
 import { EmptyState, ErrorState, TableLoadingState } from '../components/state';
 import {
   STANDING_LABELS,
@@ -94,10 +93,14 @@ const STANDING_COLOURS: Record<string, string> = {
  * These are per project: two projects naming an approver "ada" mean two
  * different people.
  */
-/** The tabs of the People page, in the order they are shown. */
-export type PeopleTab = 'people' | 'units' | 'roles' | 'fields';
+/**
+ * Which people the People page lists: the ones this project can give work to,
+ * or everyone in the organization. They are the same records; a project only
+ * picks its share of them.
+ */
+export type PeopleView = 'project' | 'everyone';
 
-export function ParticipantList({ tab = 'people', onTab = () => {} }: { tab?: PeopleTab; onTab?: (tab: PeopleTab) => void } = {}) {
+export function ParticipantList({ view = 'project', onView = () => {} }: { view?: PeopleView; onView?: (view: PeopleView) => void } = {}) {
   const { t } = useTranslation();
   const access = useViewerAccess();
   const isAdmin = hasRole(access, PRIVILEGED_ROLE);
@@ -203,17 +206,15 @@ export function ParticipantList({ tab = 'people', onTab = () => {} }: { tab?: Pe
         }
       />
 
-      <Tabs value={tab} onChange={(value) => onTab((value as PeopleTab) ?? 'people')} keepMounted={false}>
+      <ProjectPeopleScope canChange={isAdmin} />
+
+      <Tabs value={view} onChange={(value) => onView((value as PeopleView) ?? 'project')} keepMounted={false}>
         <Tabs.List mb="md">
-          <Tabs.Tab value="people" leftSection={<Users size={16} />}>People</Tabs.Tab>
-          <Tabs.Tab value="units" leftSection={<FolderTree size={16} />}>Units</Tabs.Tab>
-          <Tabs.Tab value="roles" leftSection={<BadgeCheck size={16} />}>Roles</Tabs.Tab>
-          {isDesigner && <Tabs.Tab value="fields" leftSection={<ListChecks size={16} />}>Fields</Tabs.Tab>}
+          <Tabs.Tab value="project" leftSection={<Users size={16} />}>{t('page.people.viewProject')}</Tabs.Tab>
+          <Tabs.Tab value="everyone" leftSection={<Building size={16} />}>{t('page.people.viewEveryone')}</Tabs.Tab>
         </Tabs.List>
-        <Tabs.Panel value="units"><UnitsPanel canChange={isDesigner} /></Tabs.Panel>
-        <Tabs.Panel value="roles"><RolesPanel canChange={isDesigner} /></Tabs.Panel>
-        {isDesigner && <Tabs.Panel value="fields"><PersonFields /></Tabs.Panel>}
-        <Tabs.Panel value="people">
+        <Tabs.Panel value="everyone"><OrganizationPeople embedded /></Tabs.Panel>
+        <Tabs.Panel value="project">
       <Stack gap="xl">
       {signInAddress && (
         <Card withBorder radius="lg" p="md">

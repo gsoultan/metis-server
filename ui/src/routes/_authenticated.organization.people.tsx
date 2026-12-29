@@ -1,3 +1,8 @@
-import { createFileRoute } from '@tanstack/react-router'
+import { createFileRoute, redirect } from '@tanstack/react-router'
 
-export const Route = createFileRoute('/_authenticated/organization/people')({})
+// Moved into the People section; old links and bookmarks still arrive.
+export const Route = createFileRoute('/_authenticated/organization/people')({
+  beforeLoad: () => {
+    throw redirect({ to: '/people', search: { view: 'everyone' }, replace: true })
+  },
+})
