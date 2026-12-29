@@ -21,6 +21,10 @@ export const auditService = {
       `/audit/operations${auditQueryString(filters, before, limit)}`,
       { signal },
     );
-    return { operations: reply.operations ?? [], next: reply.next || undefined };
+    return {
+      operations: reply.operations ?? [],
+      next: reply.next || undefined,
+      archived_before: reply.archived_before || undefined,
+    };
   },
 };

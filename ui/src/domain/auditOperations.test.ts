@@ -3,6 +3,7 @@ import { describe, expect, it } from 'bun:test';
 import {
   AUDIT_EVENT_TYPES,
   auditQueryString,
+  archivedBeforeOf,
   auditTypeLabel,
   endOfLocalDay,
   nextAuditCursor,
@@ -103,5 +104,15 @@ describe('a short id', () => {
   it('is the first block of a UUID', () => {
     expect(shortId('0e4f2a1b-1111-2222-3333-444455556666')).toBe('0e4f2a1b');
     expect(shortId('plain')).toBe('plain');
+  });
+});
+
+describe('where the live log begins', () => {
+  it('is what the first page says, and nothing before a month is archived', () => {
+    expect(archivedBeforeOf([])).toBeUndefined();
+    expect(archivedBeforeOf([{ operations: [] }])).toBeUndefined();
+    expect(
+      archivedBeforeOf([{ operations: [], archived_before: '2025-12-01T00:00:00Z' }, { operations: [] }]),
+    ).toBe('2025-12-01T00:00:00Z');
   });
 });

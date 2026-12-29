@@ -164,3 +164,36 @@ test.describe('People', () => {
     await dialog.getByRole('button', { name: 'Cancel' }).click();
   });
 });
+
+test.describe('data retention', () => {
+  test('an administrator keeps a kind of data for ever, with a reason the history keeps', async ({ page }) => {
+    const reason = uniqueName('kept for the e2e audit');
+    await page.goto('/retention');
+    await expect(page.getByRole('heading', { name: 'Data retention' })).toBeVisible();
+    for (const kind of ['Finished processes', 'Archived audit log', 'Read notifications']) {
+      await expect(page.getByText(kind, { exact: true })).toBeVisible();
+    }
+
+    await page.getByRole('button', { name: 'Change Read notifications' }).click();
+    const days = page.getByRole('textbox', { name: 'Read notifications: days to keep' });
+    await days.fill('0');
+    const save = page.getByRole('button', { name: 'Save' });
+    // A reason is required: the history is read by whoever asks why later.
+    await expect(save).toBeDisabled();
+    await page.getByRole('textbox', { name: 'Reason' }).fill(reason);
+    await save.click();
+    await expect(save).toBeHidden();
+
+    // Keeping for ever is longer than any period, so it applies at once.
+    await expect(page.getByText('Kept for ever').first()).toBeVisible();
+    await page.getByRole('button', { name: 'History', exact: true }).click();
+    const history = page.getByRole('dialog', { name: /History of/ });
+    await expect(history).toContainText(reason);
+  });
+
+  test('the audit log says nothing of archived months before one is archived', async ({ page }) => {
+    await page.goto('/audit');
+    await expect(page.getByRole('heading', { name: 'Audit log' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Archived months' })).toHaveCount(0);
+  });
+});

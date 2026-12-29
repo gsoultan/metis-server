@@ -7,7 +7,7 @@ import { describe, expect, it } from 'bun:test';
 
 import type { AuditOperation } from '../domain/auditOperations';
 import { renderStatic, visibleText } from '../test/renderStatic';
-import { AuditTable } from './AuditLog';
+import { AuditTable } from '../components/audit/AuditTable';
 
 const operation = (overrides: Partial<AuditOperation>): AuditOperation => ({
   id: 'op-1',
@@ -45,6 +45,18 @@ describe('the audit log table', () => {
 
   it('offers the instance only where the operation touched one', async () => {
     const html = await renderStatic(<AuditTable operations={[operation({})]} projectNames={new Map()} />);
+    expect(html).not.toContain('Open instance');
+  });
+
+  it('does not offer to open an instance from an archived month, which has none left to open', async () => {
+    const html = await renderStatic(
+      <AuditTable
+        operations={[operation({ instance_id: '0e4f2a1b-1111-2222-3333-444455556666' })]}
+        projectNames={new Map()}
+        linkInstances={false}
+      />,
+    );
+    expect(visibleText(html)).toContain('0e4f2a1b');
     expect(html).not.toContain('Open instance');
   });
 });

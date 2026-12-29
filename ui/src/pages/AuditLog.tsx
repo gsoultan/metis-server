@@ -1,14 +1,14 @@
-import { Anchor, Button, Card, Group, Select, Table, Text, TextInput, Tooltip } from '@mantine/core';
+import { Button, Card, Group, Select, Text, TextInput } from '@mantine/core';
 // Imported here rather than at the root, as TaskForm explains: the picker's
 // stylesheet belongs with the picker, not on every visitor's first paint.
 import '@mantine/dates/styles.css';
 import { DateInput } from '@mantine/dates';
 import { useDebouncedValue } from '@mantine/hooks';
-import { useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from '@tanstack/react-router';
 import { RefreshCw, ScrollText, ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
 
+import { AuditArchiveMonths } from '../components/audit/AuditArchiveMonths';
+import { AuditTable } from '../components/audit/AuditTable';
 import { PageHeader, PageShell } from '../components/layout';
 import { EmptyState, ErrorState, TableLoadingState } from '../components/state';
 import { hasRole } from '../domain/access';
@@ -16,17 +16,16 @@ import {
   AUDIT_EVENT_TYPES,
   auditTypeLabel,
   endOfLocalDay,
+  formatWhen,
   shortId,
   startOfLocalDay,
   type AuditFilters,
-  type AuditOperation,
 } from '../domain/auditOperations';
 import { PRIVILEGED_ROLE } from '../domain/roles';
 import { useAuditOperations } from '../hooks/useAuditOperations';
 import { useProjects } from '../hooks/useProcess';
 import { useViewerAccess } from '../hooks/useViewerAccess';
 import { useTranslation } from '../i18n/context';
-import { processService } from '../services/api';
 import { useAppStore } from '../store/useAppStore';
 
 const COLUMNS = 5;
@@ -85,7 +84,7 @@ function AuditLogTable() {
   };
   const isFiltered = Object.values(filters).some((value) => value !== undefined);
 
-  const { operations, isLoading, isFetching, error, refetch, hasMore, isLoadingMore, loadMore } =
+  const { operations, archivedBefore, isLoading, isFetching, error, refetch, hasMore, isLoadingMore, loadMore } =
     useAuditOperations(filters);
 
   const currentOrganizationId = useAppStore((state) => state.currentOrganizationId);
@@ -179,6 +178,12 @@ function AuditLogTable() {
           )}
         </Group>
 
+        {archivedBefore && (
+          <Text size="xs" c="dimmed" px="md" pb="sm">
+            {t('audit.archivedBefore', { when: formatWhen(archivedBefore) })}
+          </Text>
+        )}
+
         {error ? (
           <ErrorState error={error} action="load the audit log" onRetry={refetch} />
         ) : isLoading ? (
@@ -216,121 +221,8 @@ function AuditLogTable() {
           </>
         )}
       </Card>
+
+      <AuditArchiveMonths projectNames={projectNames} />
     </PageShell>
-  );
-}
-
-/** The rows. Exported for the page test, which draws it without the filters around it. */
-export function AuditTable({
-  operations,
-  projectNames,
-}: {
-  operations: AuditOperation[];
-  projectNames: Map<string, string>;
-}) {
-  const { t } = useTranslation();
-  return (
-    <Table.ScrollContainer minWidth={860}>
-      <Table verticalSpacing="sm" highlightOnHover>
-        <Table.Thead>
-          <Table.Tr>
-            <Table.Th>{t('audit.column.when')}</Table.Th>
-            <Table.Th>{t('audit.column.who')}</Table.Th>
-            <Table.Th>{t('audit.column.what')}</Table.Th>
-            <Table.Th>{t('audit.column.narrative')}</Table.Th>
-            <Table.Th>{t('audit.column.instance')}</Table.Th>
-          </Table.Tr>
-        </Table.Thead>
-        <Table.Tbody>
-          {operations.map((operation) => (
-            <Table.Tr key={operation.id}>
-              <Table.Td style={{ whiteSpace: 'nowrap' }}>
-                <Text size="sm" component="time" dateTime={operation.at}>
-                  {formatWhen(operation.at)}
-                </Text>
-              </Table.Td>
-              <Table.Td>
-                <Text size="sm" fw={500}>{operation.actor}</Text>
-              </Table.Td>
-              <Table.Td>
-                <Text size="sm">{auditTypeLabel(operation.type, t)}</Text>
-              </Table.Td>
-              <Table.Td>
-                <Text size="sm">{operation.narrative}</Text>
-                {projectNames.has(operation.project_id) && (
-                  <Text size="xs" c="dimmed">{projectNames.get(operation.project_id)}</Text>
-                )}
-              </Table.Td>
-              <Table.Td>
-                {operation.instance_id ? <InstanceLink instanceId={operation.instance_id} /> : null}
-              </Table.Td>
-            </Table.Tr>
-          ))}
-        </Table.Tbody>
-      </Table>
-    </Table.ScrollContainer>
-  );
-}
-
-/** Absolute, in the reader's own clock and locale, to the second. */
-function formatWhen(at: string): string {
-  const date = new Date(at);
-  if (Number.isNaN(date.getTime())) return at;
-  return date.toLocaleString(undefined, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-  });
-}
-
-/**
- * The instance an operation touched, opened in the designer's instance view.
- *
- * That view needs the instance's definition as well as its id, and an
- * operation carries only the id, so the instance is read when somebody asks
- * to open it — from the cache the designer will use anyway — rather than once
- * per row on every page of the log.
- */
-function InstanceLink({ instanceId }: { instanceId: string }) {
-  const { t } = useTranslation();
-  const queryClient = useQueryClient();
-  const navigate = useNavigate();
-  const [opening, setOpening] = useState(false);
-
-  const open = async () => {
-    setOpening(true);
-    let definitionId: string | undefined;
-    try {
-      const result = await queryClient.fetchQuery({
-        queryKey: ['instance', instanceId],
-        queryFn: ({ signal }) => processService.getInstance(instanceId, signal),
-      });
-      definitionId = result.instance?.definition?.id || undefined;
-    } catch {
-      // Opened without its definition: the instance view still says what it
-      // can, and the reason it could not read the rest.
-    } finally {
-      setOpening(false);
-    }
-    void navigate({ to: '/designer', search: { instanceId, definitionId } });
-  };
-
-  return (
-    <Tooltip label={t('audit.openInstance')} openDelay={400}>
-      <Anchor
-        component="button"
-        type="button"
-        size="sm"
-        ff="monospace"
-        onClick={() => void open()}
-        disabled={opening}
-        aria-label={t('audit.openInstanceNamed', { id: shortId(instanceId) })}
-      >
-        {shortId(instanceId)}
-      </Anchor>
-    </Tooltip>
   );
 }

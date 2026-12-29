@@ -2,6 +2,7 @@ import { infiniteQueryOptions, useInfiniteQuery } from '@tanstack/react-query';
 
 import {
   AUDIT_PAGE_SIZE,
+  archivedBeforeOf,
   nextAuditCursor,
   operationsOf,
   type AuditFilters,
@@ -41,6 +42,7 @@ export function useAuditOperations(filters: AuditFilters) {
 
   return {
     operations: operationsOf(pages.data?.pages ?? []),
+    archivedBefore: archivedBeforeOf(pages.data?.pages ?? []),
     isLoading: pages.isLoading,
     isFetching: pages.isFetching,
     error: pages.error,

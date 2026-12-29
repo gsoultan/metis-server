@@ -149,6 +149,7 @@ export const sections: NavSection[] = [
           { label: 'nav.adminGroups', to: '/groups', hint: 'Groups of admin users, and the roles they give' },
           { label: 'nav.platformAccess', to: '/users', hint: 'Accounts that sign in to run Metis, by role' },
           { label: 'nav.audit', to: '/audit', hint: 'Who did what across this organization', adminOnly: true },
+          { label: 'nav.dataRetention', to: '/retention', hint: 'How long this organization keeps its data', adminOnly: true },
         ],
       },
       {
