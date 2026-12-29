@@ -1,0 +1,11 @@
+/* Two columns of label and value, on a shared person's record. */
+.facts {
+  display: grid;
+  grid-template-columns: 130px 1fr;
+  row-gap: 4px;
+}
+
+/* The home's record: read only, so set back like the confirm panel's other side. */
+.home {
+  background: var(--app-surface-subtle);
+}

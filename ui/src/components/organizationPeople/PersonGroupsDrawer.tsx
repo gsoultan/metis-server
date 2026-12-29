@@ -14,6 +14,7 @@ import {
 } from '../../domain/organizationPeople';
 import { useRemoveOrganizationGroupMember, useSetOrganizationGroupMember } from '../../hooks/useOrganizationPeople';
 import { FormerNames } from '../units/FormerNames';
+import { PositionsElsewhereList, SharedPersonRecord } from './SharedPersonRecord';
 
 const ROLE_OPTIONS = [
   { value: 'member', label: 'Member' },
@@ -31,11 +32,14 @@ export function PersonGroupsDrawer({
   person,
   groups,
   canChange,
+  canUnlink,
   onClose,
 }: {
   person: OrganizationPerson | null;
   groups: OrganizationGroup[];
   canChange: boolean;
+  /** An administrator can unlink a shared person, so the next import asks again. */
+  canUnlink: boolean;
   onClose: () => void;
 }) {
   return (
@@ -46,12 +50,22 @@ export function PersonGroupsDrawer({
       size="xl"
       title={person ? <Text fw={700}>{personName(person)}</Text> : null}
     >
-      {person && <PersonGroups key={person.id} person={person} groups={groups} canChange={canChange} />}
+      {person && <PersonGroups key={person.id} person={person} groups={groups} canChange={canChange} canUnlink={canUnlink} />}
     </Drawer>
   );
 }
 
-function PersonGroups({ person, groups, canChange }: { person: OrganizationPerson; groups: OrganizationGroup[]; canChange: boolean }) {
+function PersonGroups({
+  person,
+  groups,
+  canChange,
+  canUnlink,
+}: {
+  person: OrganizationPerson;
+  groups: OrganizationGroup[];
+  canChange: boolean;
+  canUnlink: boolean;
+}) {
   const setMember = useSetOrganizationGroupMember();
   const removeMember = useRemoveOrganizationGroupMember();
   const [adding, setAdding] = useState<string | null>(null);
@@ -76,11 +90,11 @@ function PersonGroups({ person, groups, canChange }: { person: OrganizationPerso
           {[person.username, person.email, person.external_id && `external ID ${person.external_id}`].filter(Boolean).join(' · ')}
         </Text>
         {person.shared_from && (
-          <Text size="sm" c="dimmed">
-            {`Shared by ${person.shared_from.name}. Their name and email come from there; their units here are this organization's own.`}
-          </Text>
+          <Text size="sm" c="dimmed">{`Shared by ${person.shared_from.name}. Their units here are this organization's own.`}</Text>
         )}
       </Stack>
+
+      {person.shared_from && <SharedPersonRecord person={person} canUnlink={canUnlink} />}
 
       <FormerNames owner={{ kind: 'person', id: person.id }} current={name} names={person.former_names ?? []} canChange={canChange} />
 
@@ -184,6 +198,8 @@ function PersonGroups({ person, groups, canChange }: { person: OrganizationPerso
           unit also counts as being in the units it sits in.
         </Text>
       </Stack>
+
+      {!person.shared_from && (person.elsewhere?.length ?? 0) > 0 && <PositionsElsewhereList elsewhere={person.elsewhere ?? []} />}
 
       {canChange && others.length > 0 && (
         <Group align="flex-end" gap="sm">
