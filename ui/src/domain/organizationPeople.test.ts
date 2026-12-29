@@ -7,6 +7,7 @@ import {
   initials,
   isHead,
   kindColour,
+  linkSentence,
   membersBelow,
   shareEndingMessage,
   type OrganizationGroup,
@@ -106,5 +107,22 @@ describe('shareEndingMessage', () => {
         applied: false,
       }),
     ).toBe('Rina leaves 2 groups and 1 project of Beta, and stops getting work from Beta. Acme keeps everything of its own.');
+  });
+});
+
+describe('how a shared person was linked', () => {
+  const day = (iso: string) => iso.slice(0, 10);
+
+  test('says who linked them, when and through which import', () => {
+    expect(linkSentence({ external_id: 'GX-0204', linked_at: '2026-12-27T10:00:00Z', linked_by: 'admin', linked_via: 'import (csv)' }, day)).toBe(
+      'Linked by admin on 2026-12-27, through import (csv).',
+    );
+    expect(linkSentence({ email: 'b@globex.test', linked_at: '2026-12-27T10:00:00Z' }, day)).toBe('Linked on 2026-12-27.');
+  });
+
+  test('says when nothing is recorded yet, or only from before Metis kept who', () => {
+    expect(linkSentence(undefined, day)).toStartWith('Not linked yet.');
+    expect(linkSentence({}, day)).toStartWith('Not linked yet.');
+    expect(linkSentence({ external_id: 'GX-0204' }, day)).toBe('Linked by an import before Metis recorded who linked them.');
   });
 });

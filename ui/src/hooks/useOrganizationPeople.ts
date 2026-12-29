@@ -101,6 +101,12 @@ export const useSharePerson = () =>
 export const useAcceptPersonShare = () =>
   useOrganizationMutation((organizationId, shareId: string) => organizationPeopleService.acceptPersonShare(organizationId, shareId), 'The share could not be accepted');
 
+export const useUnlinkSharedPerson = () =>
+  useOrganizationMutation(
+    (organizationId, personId: string) => organizationPeopleService.unlinkSharedPerson(organizationId, personId),
+    'They could not be unlinked',
+  );
+
 export const useEndPersonShare = () =>
   useOrganizationMutation(
     (organizationId, { shareId, dryRun }: { shareId: string; dryRun: boolean }) =>

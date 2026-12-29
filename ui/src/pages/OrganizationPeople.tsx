@@ -246,7 +246,7 @@ export function OrganizationPeople({ embedded = false }: { embedded?: boolean } 
         )}
       </Card>
 
-      <PersonGroupsDrawer person={groupsPerson} groups={groups} canChange={isDesigner} onClose={() => setGroupsOf(null)} />
+      <PersonGroupsDrawer person={groupsPerson} groups={groups} canChange={isDesigner} canUnlink={isAdmin} onClose={() => setGroupsOf(null)} />
       <SharePersonDialog person={sharedPerson} onClose={() => setSharing(null)} />
     </Stack>
   );

@@ -133,6 +133,11 @@ export const organizationPeopleService = {
   },
 
   /** Ends a share; a dry run says what the receiving organization would lose. */
+  /** Forgets the organization's own ID and email for a shared person, so its next import asks again. */
+  async unlinkSharedPerson(organizationId: string, personId: string) {
+    await requestJSON<unknown>(organizationPath(organizationId, `/people/${encodeURIComponent(personId)}/link`), { method: "DELETE" });
+  },
+
   async endPersonShare(organizationId: string, shareId: string, dryRun: boolean) {
     const path = organizationPath(organizationId, `/people-shares/${encodeURIComponent(shareId)}`);
     return requestJSON<ShareEnding>(dryRun ? `${path}?dry_run=true` : path, { method: "DELETE" });

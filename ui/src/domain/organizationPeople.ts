@@ -4,6 +4,8 @@
  * team or any kind the organization uses, and groups nest.
  */
 
+import type { PersonPosition } from './units';
+
 export type GroupRole = 'member' | 'head';
 
 /** The kinds offered when a group is made or changed; any other word works too. */
@@ -76,6 +78,44 @@ export interface OrganizationPerson {
   fields?: Record<string, string>;
   /** Usernames they had before an import or a sync renamed them. Steps that name one still reach them. */
   former_names?: string[];
+  /** For somebody shared with this organization: what it recorded to find them. */
+  link?: SharedLink;
+  /** For this organization's own people: their places in the organizations it shares them with, read only. */
+  elsewhere?: PositionsElsewhere[];
+}
+
+/** What an organization recorded to find somebody another organization shares with it. */
+export interface SharedLink {
+  external_id?: string;
+  email?: string;
+  /** Absent until an import first recorded the ID or email. */
+  linked_at?: string;
+  linked_by?: string;
+  /** The import that linked them: "import (csv)", "sync from HR database". */
+  linked_via?: string;
+}
+
+/** A person's place in an organization their home shares them with. Whom they report to there is left out. */
+export interface PositionsElsewhere {
+  organization: OrganizationRef;
+  external_id?: string;
+  email?: string;
+  positions: PersonPosition[];
+}
+
+/**
+ * Says how a shared person was linked, or that they are not yet: "Linked by
+ * admin on 27 Dec 2026, through import (csv)."
+ */
+export function linkSentence(link: SharedLink | undefined, formatDate: (iso: string) => string): string {
+  if (!link?.linked_at) {
+    return link?.external_id || link?.email
+      ? 'Linked by an import before Metis recorded who linked them.'
+      : 'Not linked yet. Your next import asks whether a row is them, unless the row has the ID or email you record here.';
+  }
+  const who = link.linked_by ? ` by ${link.linked_by}` : '';
+  const how = link.linked_via ? `, through ${link.linked_via}` : '';
+  return `Linked${who} on ${formatDate(link.linked_at)}${how}.`;
 }
 
 export interface ProjectRef {
