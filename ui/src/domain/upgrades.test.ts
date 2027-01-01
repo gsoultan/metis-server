@@ -175,8 +175,18 @@ describe('progressView', () => {
   });
 
   it('says the previous release is back after a rollback', () => {
-    expect(progressView(status({ progress: { ...progress, outcome: 'rolled_back' } }))?.title).toBe(
-      'v0.9.0 did not come up, so v0.8.2 is serving again',
-    );
+    const view = progressView(status({ progress: { ...progress, outcome: 'rolled_back' } }));
+    expect(view?.title).toBe('v0.9.0 did not come up, so v0.8.2 is serving again');
+    expect(view?.body).toContain('No migration had run.');
+  });
+
+  it('says the backup was put back when the rollback restored it', () => {
+    const steps = [
+      { name: 'failed', at: '2026-12-29T16:00:00Z' },
+      { name: 'restored', detail: '/var/lib/metis/backups/x.dump, schema 89, 12 instances', at: '2026-12-29T16:01:00Z' },
+    ];
+    const view = progressView(status({ progress: { ...progress, outcome: 'rolled_back', steps } }));
+    expect(view?.body).toContain('The database was put back from the backup taken when Metis stopped');
+    expect(view?.body).not.toContain('No migration had run');
   });
 });

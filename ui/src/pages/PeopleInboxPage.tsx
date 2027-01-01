@@ -1,10 +1,12 @@
-import { Alert, Badge, Button, Card, Center, Container, Group, Loader, Paper, PasswordInput, Select, Stack, Text, TextInput, Title } from '@mantine/core';
+import { Alert, Button, Center, Container, Group, Loader, Paper, PasswordInput, Stack, Text, TextInput, Title } from '@mantine/core';
 import { AlertCircle, CheckCircle2, LogOut } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { PersonDevices } from '../components/PersonDevices';
 import { PersonKeys } from '../components/PersonKeys';
 import { TaskForm } from '../components/TaskForm';
 import { useTranslation } from '../i18n/context';
+import { PersonInboxList } from '../components/peopleInbox/PersonInboxList';
+import { mergeInbox, type InboxRow } from '../domain/personInbox';
 import { actionsFor, peopleService, PeopleSessionEnded, type PeopleSession, type PersonProject, type PersonTask } from '../services/domains/peopleService';
 import { clearPeopleSession, projectFromSearch, readPeopleSession, savePeopleSession } from '../services/domains/peopleSession';
 import { errorMessage } from '../services/shared/errors';
@@ -107,7 +109,7 @@ function SignIn({ ended, onSignedIn }: { ended: boolean; onSignedIn: (session: P
   );
 }
 
-type Load = { kind: 'loading' } | { kind: 'failed'; message: string } | { kind: 'ready'; tasks: PersonTask[] };
+type Load = { kind: 'loading' } | { kind: 'failed'; message: string } | { kind: 'ready'; rows: InboxRow[]; projects: PersonProject[] };
 
 function Inbox({ session, onSignOut, onEnded }: { session: PeopleSession; onSignOut: () => void; onEnded: () => void }) {
   const { t } = useTranslation();
@@ -115,35 +117,24 @@ function Inbox({ session, onSignOut, onEnded }: { session: PeopleSession; onSign
   const [openID, setOpenID] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const who = session.person.display_name || session.person.username;
-  // The projects that give this person work. One sign-in reaches every
-  // project of every organization that shares them; with only the home
-  // project there is nothing to choose and no choice is shown.
-  const [projects, setProjects] = useState<PersonProject[]>([]);
-  const [projectID, setProjectID] = useState<string>(session.person.project_id);
-  // Bumped after a task is claimed, released or done, so the waiting counts
-  // beside each project are read again.
-  const [projectsRead, setProjectsRead] = useState(0);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    peopleService
-      .listProjects(session.token, controller.signal)
-      .then((found) => {
-        if (!controller.signal.aborted) setProjects(found);
-      })
-      .catch((failure) => {
-        if (failure instanceof PeopleSessionEnded) onEnded();
-        // Otherwise the inbox stays on the home project, as it was before
-        // a person could be shared.
-      });
-    return () => controller.abort();
-  }, [session.token, onEnded, projectsRead]);
-
-  // Reads the list and says what to show; null when the session is over.
+  // Reads every project that gives this person work, in every organization
+  // that shares them, and their tasks in each, as one list; null when the
+  // session is over. An engine without the projects route answers the home
+  // project alone, as before a person could be shared.
   const fetchTasks = useCallback(
     async (signal?: AbortSignal): Promise<Load | null> => {
       try {
-        return { kind: 'ready', tasks: await peopleService.listTasks(session.token, signal, projectID) };
+        const listed = await peopleService.listProjects(session.token, signal);
+        const projects = listed.length > 0 ? listed : [homeProject(session)];
+        const answers = await Promise.all(
+          projects
+            .filter((project) => project.home || project.open > 0)
+            .map(async (project) => ({
+              project,
+              ...(await peopleService.listTasksWithReasons(session.token, signal, project.home ? undefined : project.id)),
+            })),
+        );
+        return { kind: 'ready', rows: mergeInbox(answers), projects };
       } catch (failure) {
         if (failure instanceof PeopleSessionEnded) {
           return null;
@@ -151,7 +142,7 @@ function Inbox({ session, onSignOut, onEnded }: { session: PeopleSession; onSign
         return { kind: 'failed', message: errorMessage(failure, t('people.inbox.loadFailed')) };
       }
     },
-    [session.token, projectID, t],
+    [session, t],
   );
 
   const show = useCallback(
@@ -177,10 +168,9 @@ function Inbox({ session, onSignOut, onEnded }: { session: PeopleSession; onSign
 
   const refresh = async () => {
     show(await fetchTasks());
-    setProjectsRead((read) => read + 1);
   };
 
-  const open = load.kind === 'ready' ? load.tasks.find((task) => task.id === openID) : undefined;
+  const open = load.kind === 'ready' ? load.rows.find((row) => row.task.id === openID)?.task : undefined;
 
   return (
     <Stack gap="lg">
@@ -195,28 +185,6 @@ function Inbox({ session, onSignOut, onEnded }: { session: PeopleSession; onSign
           {t('people.inbox.signOut')}
         </Button>
       </Group>
-      {projects.length > 1 && !open && (
-        <Select
-          label={t('people.inbox.project')}
-          data={projects.map((project) => ({
-            value: project.id,
-            label: t('people.inbox.projectOption', {
-              project: project.name,
-              organization: project.organization.name,
-              open: String(project.open),
-            }),
-          }))}
-          value={projectID}
-          onChange={(value) => {
-            if (!value || value === projectID) return;
-            setLoad({ kind: 'loading' });
-            setProjectID(value);
-          }}
-          allowDeselect={false}
-          maw={420}
-          comboboxProps={{ withinPortal: true }}
-        />
-      )}
       {notice && (
         <Alert color="teal" icon={<CheckCircle2 size={18} />} withCloseButton onClose={() => setNotice(null)}>
           {notice}
@@ -249,32 +217,7 @@ function Inbox({ session, onSignOut, onEnded }: { session: PeopleSession; onSign
         />
       )}
       {load.kind === 'ready' && !open && (
-        load.tasks.length === 0 ? (
-          <Text c="dimmed">{t('people.inbox.empty')}</Text>
-        ) : (
-          <Stack gap="sm">
-            {load.tasks.map((task) => (
-              <Card key={task.id} withBorder padding="md" radius="md">
-                <Group justify="space-between" wrap="nowrap">
-                  <div>
-                    <Text fw={600}>{task.name}</Text>
-                    {task.due_date && (
-                      <Text size="sm" c="dimmed">
-                        {t('people.inbox.due', { date: new Date(task.due_date).toLocaleString() })}
-                      </Text>
-                    )}
-                  </div>
-                  <Group gap="xs" wrap="nowrap">
-                    <Badge variant="light">{holderLabel(task, session.person.username, t)}</Badge>
-                    <Button size="xs" onClick={() => setOpenID(task.id)}>
-                      {t('people.inbox.open')}
-                    </Button>
-                  </Group>
-                </Group>
-              </Card>
-            ))}
-          </Stack>
-        )
+        <PersonInboxList rows={load.rows} projects={load.projects} username={session.person.username} onOpen={setOpenID} />
       )}
       {!open && <PersonDevices token={session.token} onEnded={onEnded} />}
       {!open && <PersonKeys token={session.token} onEnded={onEnded} />}
@@ -282,8 +225,9 @@ function Inbox({ session, onSignOut, onEnded }: { session: PeopleSession; onSign
   );
 }
 
-function holderLabel(task: PersonTask, username: string, t: (key: string) => string): string {
-  return task.assignee?.username === username ? t('people.inbox.yours') : t('people.inbox.offered');
+/** The home project, when the engine cannot list the projects: the one the person signed in to. */
+function homeProject(session: PeopleSession): PersonProject {
+  return { id: session.person.project_id, name: '', organization: { id: '', name: '' }, home: true, open: 0 };
 }
 
 function OpenTask({
