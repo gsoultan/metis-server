@@ -79,7 +79,7 @@ export function progressView(status: UpgradeStatus): ProgressView | null {
     return {
       color: 'blue',
       title: `Upgrade to ${status.requested.to} asked for`,
-      body: `${status.requested.requested_by} asked for it. The upgrade service on this host picks it up within seconds, verifies the release and takes a backup before anything stops.`,
+      body: `${status.requested.requested_by} asked for it. The upgrade service on this host picks it up within seconds, verifies the release, then stops Metis and takes a backup before it installs anything.`,
     };
   }
   const progress = status.progress;
@@ -110,13 +110,17 @@ export function progressView(status: UpgradeStatus): ProgressView | null {
       return {
         color: 'orange',
         title: `${progress.to} did not come up, so ${progress.from} is serving again`,
-        body: `No migration had run. ${detail}`.trim(),
+        body: `${
+          progress.steps?.some((step) => step.name === 'restored') === true
+            ? 'The database was put back from the backup taken when Metis stopped, so nothing was lost.'
+            : 'No migration had run.'
+        } ${detail}`.trim(),
         ...cause,
       };
     case 'needs_restore':
       return {
         color: 'red',
-        title: `${progress.to} did not come up after migrating the database`,
+        title: `${progress.to} did not come up, and the database could not be put back`,
         body: `Metis was stopped there, because ${progress.from} cannot read the newer schema. Restore ${progress.backup ?? 'the backup taken before the upgrade'} and reinstall ${progress.from}; see docs/upgrading.md. ${detail}`.trim(),
         ...cause,
       };
