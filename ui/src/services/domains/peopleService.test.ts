@@ -54,6 +54,17 @@ describe('the People routes', () => {
     expect(seen[1].url).toEndWith('/people/tasks');
   });
 
+  it('ask for a whole inbox of the project chosen, with why each task is theirs', async () => {
+    const because = { t1: { positions: [{ group_id: 'g', group_name: 'Board', kind: 'Board', head: true, title: 'Chair' }] } };
+    answer = new Response(JSON.stringify({ tasks: [task({})], because }), { status: 200 });
+    const listed = await peopleService.listTasksWithReasons('t', undefined, 'p 2');
+    expect(seen[0].url).toEndWith('/people/tasks?page_size=200&project_id=p+2');
+    expect(listed.because).toEqual(because);
+    answer = new Response(JSON.stringify({ tasks: [] }), { status: 200 });
+    expect((await peopleService.listTasksWithReasons('t')).because).toEqual({});
+    expect(seen[1].url).toEndWith('/people/tasks?page_size=200');
+  });
+
   it('list the projects that give the person work', async () => {
     const project = { id: 'p1', name: 'Payroll', organization: { id: 'o', name: 'Acme' }, home: true, open: 2 };
     answer = new Response(JSON.stringify({ projects: [project] }), { status: 200 });
