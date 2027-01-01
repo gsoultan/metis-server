@@ -27,6 +27,11 @@ export interface AuditOperation {
 export interface AuditOperationsPage {
   operations: AuditOperation[];
   next?: string;
+  /**
+   * RFC 3339: where the live log begins, when the organization's older months
+   * have been archived. Everything before it is in the archive.
+   */
+  archived_before?: string;
 }
 
 /** What the list is narrowed to. Every field is optional; an empty one is not sent. */
@@ -101,6 +106,11 @@ export function nextAuditCursor(page: AuditOperationsPage): string | undefined {
   return page.next ? page.next : undefined;
 }
 
+/** Where the live log begins, as the first page says; undefined while nothing has been archived. */
+export function archivedBeforeOf(pages: readonly AuditOperationsPage[]): string | undefined {
+  return pages[0]?.archived_before || undefined;
+}
+
 /** Every operation on the pages read so far, in the order the server sent them. */
 export function operationsOf(pages: readonly AuditOperationsPage[]): AuditOperation[] {
   return pages.flatMap((page) => page.operations ?? []);
@@ -147,4 +157,18 @@ export function auditTypeLabel(type: string, t: (key: string) => string): string
 export function shortId(id: string): string {
   const head = id.split('-')[0];
   return head && head.length > 0 ? head : id;
+}
+
+/** Absolute, in the reader's own clock and locale, to the second. */
+export function formatWhen(at: string): string {
+  const date = new Date(at);
+  if (Number.isNaN(date.getTime())) return at;
+  return date.toLocaleString(undefined, {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  });
 }

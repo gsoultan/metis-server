@@ -31,6 +31,7 @@ import { Route as AuthenticatedPlatformRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticated.profile'
 import { Route as AuthenticatedProjectsRouteImport } from './routes/_authenticated.projects'
 import { Route as AuthenticatedReleasesRouteImport } from './routes/_authenticated.releases'
+import { Route as AuthenticatedRetentionRouteImport } from './routes/_authenticated.retention'
 import { Route as AuthenticatedSdkRouteImport } from './routes/_authenticated.sdk'
 import { Route as AuthenticatedServersRouteImport } from './routes/_authenticated.servers'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated.settings'
@@ -192,6 +193,13 @@ const AuthenticatedReleasesRoute = AuthenticatedReleasesRouteImport.update({
   getParentRoute: () => AuthenticatedRoute,
 } as any).lazy(() =>
   import('./routes/_authenticated.releases.lazy').then((d) => d.Route),
+)
+const AuthenticatedRetentionRoute = AuthenticatedRetentionRouteImport.update({
+  id: '/retention',
+  path: '/retention',
+  getParentRoute: () => AuthenticatedRoute,
+} as any).lazy(() =>
+  import('./routes/_authenticated.retention.lazy').then((d) => d.Route),
 )
 const AuthenticatedSdkRoute = AuthenticatedSdkRouteImport.update({
   id: '/sdk',
@@ -360,6 +368,7 @@ export interface FileRoutesByFullPath {
   '/profile': typeof AuthenticatedProfileRoute
   '/projects': typeof AuthenticatedProjectsRoute
   '/releases': typeof AuthenticatedReleasesRoute
+  '/retention': typeof AuthenticatedRetentionRoute
   '/sdk': typeof AuthenticatedSdkRoute
   '/servers': typeof AuthenticatedServersRoute
   '/settings': typeof AuthenticatedSettingsRoute
@@ -402,6 +411,7 @@ export interface FileRoutesByTo {
   '/profile': typeof AuthenticatedProfileRoute
   '/projects': typeof AuthenticatedProjectsRoute
   '/releases': typeof AuthenticatedReleasesRoute
+  '/retention': typeof AuthenticatedRetentionRoute
   '/sdk': typeof AuthenticatedSdkRoute
   '/servers': typeof AuthenticatedServersRoute
   '/settings': typeof AuthenticatedSettingsRoute
@@ -447,6 +457,7 @@ export interface FileRoutesById {
   '/_authenticated/profile': typeof AuthenticatedProfileRoute
   '/_authenticated/projects': typeof AuthenticatedProjectsRoute
   '/_authenticated/releases': typeof AuthenticatedReleasesRoute
+  '/_authenticated/retention': typeof AuthenticatedRetentionRoute
   '/_authenticated/sdk': typeof AuthenticatedSdkRoute
   '/_authenticated/servers': typeof AuthenticatedServersRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
@@ -493,6 +504,7 @@ export interface FileRouteTypes {
     | '/profile'
     | '/projects'
     | '/releases'
+    | '/retention'
     | '/sdk'
     | '/servers'
     | '/settings'
@@ -535,6 +547,7 @@ export interface FileRouteTypes {
     | '/profile'
     | '/projects'
     | '/releases'
+    | '/retention'
     | '/sdk'
     | '/servers'
     | '/settings'
@@ -579,6 +592,7 @@ export interface FileRouteTypes {
     | '/_authenticated/profile'
     | '/_authenticated/projects'
     | '/_authenticated/releases'
+    | '/_authenticated/retention'
     | '/_authenticated/sdk'
     | '/_authenticated/servers'
     | '/_authenticated/settings'
@@ -766,6 +780,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedReleasesRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/retention': {
+      id: '/_authenticated/retention'
+      path: '/retention'
+      fullPath: '/retention'
+      preLoaderRoute: typeof AuthenticatedRetentionRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/sdk': {
       id: '/_authenticated/sdk'
       path: '/sdk'
@@ -928,6 +949,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedProfileRoute: typeof AuthenticatedProfileRoute
   AuthenticatedProjectsRoute: typeof AuthenticatedProjectsRoute
   AuthenticatedReleasesRoute: typeof AuthenticatedReleasesRoute
+  AuthenticatedRetentionRoute: typeof AuthenticatedRetentionRoute
   AuthenticatedSdkRoute: typeof AuthenticatedSdkRoute
   AuthenticatedServersRoute: typeof AuthenticatedServersRoute
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
@@ -968,6 +990,7 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedProfileRoute: AuthenticatedProfileRoute,
   AuthenticatedProjectsRoute: AuthenticatedProjectsRoute,
   AuthenticatedReleasesRoute: AuthenticatedReleasesRoute,
+  AuthenticatedRetentionRoute: AuthenticatedRetentionRoute,
   AuthenticatedSdkRoute: AuthenticatedSdkRoute,
   AuthenticatedServersRoute: AuthenticatedServersRoute,
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,

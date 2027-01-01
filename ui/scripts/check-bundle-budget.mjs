@@ -45,8 +45,12 @@ const BUDGETS = {
    *  added their words to the English catalogue and the menu its Global
    *  section: the pages themselves load on their own routes, and the banner
    *  only for the platform team, but the fallback catalogue ships with the
-   *  first paint: 1.9 kB, to 349.7. */
-  initialTotal: 352,
+   *  first paint: 1.9 kB, to 349.7. Raised from 352 when the Data retention
+   *  page and the audit log's archived months added their words to the
+   *  English catalogue and the menu its Data retention item: the page and the
+   *  archive load on their own routes, but the fallback catalogue ships with
+   *  the first paint: to 352.3. */
+  initialTotal: 355,
   /** The single largest eager chunk, to catch one dependency swallowing the
    *  app. Linux measures 108.8; macOS 108.0. */
   largestChunk: 112,
