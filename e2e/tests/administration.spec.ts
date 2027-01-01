@@ -170,7 +170,7 @@ test.describe('data retention', () => {
     const reason = uniqueName('kept for the e2e audit');
     await page.goto('/retention');
     await expect(page.getByRole('heading', { name: 'Data retention' })).toBeVisible();
-    for (const kind of ['Finished processes', 'Archived audit log', 'Read notifications']) {
+    for (const kind of ['Finished processes', 'Completed background jobs', 'Read notifications']) {
       await expect(page.getByText(kind, { exact: true })).toBeVisible();
     }
 
