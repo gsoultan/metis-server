@@ -110,9 +110,10 @@ jobs:
       # config globs at build time; nothing a user sends reaches it, and the
       # shipped bundle does not contain it. Remove the --ignore once picomatch
       # publishes a fix.
-      # Every other advisory still fails this step. The glob one
-      # (GHSA-3g3m-2fjr-6pw4, through workbox-build) is fixed by the glob
-      # override in ui/package.json, not ignored.
+      # Every other advisory still fails this step. The glob ones
+      # (GHSA-3g3m-2fjr-6pw4, GHSA-ph72-6qx5-m2gq and GHSA-w4g8-mp59-hhc3,
+      # through workbox-build) are fixed by the glob override in
+      # ui/package.json, not ignored.
       - name: Dependency audit
         working-directory: ui
         run: bun audit --ignore GHSA-gcqx-w48m-w2h4 --ignore GHSA-g3hv-75wg-m249 --ignore GHSA-fc5q-39xc-vjpf
